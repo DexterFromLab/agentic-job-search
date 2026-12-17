@@ -70,7 +70,14 @@ How the requests behave:
 - at most one request per host every two seconds;
 - a few retries on server errors; on HTTP 429 a retry only when the server asks for a short wait;
 - HTTP 401/403, a bot challenge or a persistent 429 mark the host as blocked for the rest of the run;
-- only what the board states is copied; a salary is recorded only with an explicit currency and period.
+- only what the board states is copied; a salary is recorded only with an explicit currency and period;
+- addresses on this computer or the local network are refused, also after a redirect.
+
+`ajs` does not read `robots.txt`: its requests are single fetches you asked for, not crawling. Notes per system:
+
+- **Recruitee** announced that from 10 February 2027 its careers API needs a token from the employer's account. `ajs` never asks for or stores such tokens; after that date Recruitee boards are reported as refused, and offers there are checked on their pages.
+- **SmartRecruiters**: the API host's `robots.txt` disallows generic bots. Fetch a single employer's board when you ask for it; avoid repeated bulk checks of many SmartRecruiters offers.
+- **Workable**: the documented public endpoint (`www.workable.com/api/accounts/<account>?details=true`) redirects to the widget API that `ajs` calls directly.
 
 ## Browser module
 

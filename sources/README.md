@@ -29,7 +29,7 @@ Decide with three questions, then write the result into `market.sources` in the 
 
 ## Rules that apply to every source
 
-- **Respect access rules.** Follow each site's terms of use and `robots.txt`. Where automated access is not allowed, or a page needs a login, do not automate it: the user opens the page and pastes the link or the text. Never claim that a site allows scraping.
+- **Respect access rules.** Before relying on a site, read its terms of use and `robots.txt` (`ajs` does not read `robots.txt` itself; its requests are single fetches the user asked for, not crawling). Where automated access is not allowed, or a page needs a login, do not automate it: the user opens the page and pastes the link or the text. Never claim that a site allows scraping.
 - **Never work around a refusal.** HTTP 401/403, 429, a bot challenge, a captcha or a login wall means *stop for that site in this run* and report it. No other identity, no other endpoint, no retries beyond what the site invites (methodology rule R1).
 - **Pace requests.** At most one request every few seconds to one site, no parallel fetching of one site (`ajs sources` enforces 2 seconds per host).
 - **Only documented public APIs.** Undocumented internal endpoints of boards are not used, even when they happen to answer.

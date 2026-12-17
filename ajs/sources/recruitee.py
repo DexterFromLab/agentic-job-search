@@ -1,5 +1,9 @@
 """Recruitee public careers site API (``<company>.recruitee.com/api/offers/``, read-only, no key).
 
+Recruitee announced that from 10 February 2027 this endpoint needs a token generated in the employer's
+account (header ``X-Careers-Sites-Token``); without it the API answers 401. ``ajs`` never asks for or
+stores such tokens: after that date a 401 is reported as "refused" and the offer page is checked instead.
+
 Board token (company subdomain): ``<company>`` in ``<company>.recruitee.com/o/<offer slug>``.
 Career sites on the employer's own domain are checked on the page instead.
 """
@@ -42,6 +46,7 @@ NOTES = {
     "regions": "-",
     "salary": "when the employer publishes it with an explicit period",
     "description": "yes",
+    "note": "Recruitee requires an employer token for this API from 10 February 2027; after that, use the offer page.",
 }
 _SKIP_STATUSES = {"closed", "archived", "draft", "internal"}
 

@@ -4,13 +4,13 @@
 copyright rules apply: you may read the code, but you have no permission to copy, modify or
 redistribute it. The maintainer will choose the license before the first public release.
 
-This page records the analysis behind that decision.
+This page lists what the repository contains and the options considered. Once the license is chosen, it will be reduced to the license name, the third-party table and the note on AI assistance.
 
 ## What the repository contains
 
 | Component | Origin | Redistribution |
 |---|---|---|
-| Python package `ajs/`, migrations, tests | Written for this project (ported from the maintainer's private tool, rewritten and anonymized) | Maintainer's choice |
+| Python package `ajs/`, migrations, tests | Written for this project | Maintainer's choice |
 | Methodology, skills, agent definitions, docs | Written for this project from the maintainer's own experience | Maintainer's choice |
 | `ajs/static/vendor/pico.min.css` | Pico CSS 2.0.6 | MIT — license header kept in the file |
 | `ajs/static/vendor/chart.umd.min.js` | Chart.js 4.4.1 | MIT — license header kept in the file |
@@ -18,17 +18,18 @@ This page records the analysis behind that decision.
 
 Details and full license texts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Not included on purpose: the maintainer's private terminal environment, its context store, third-party
-Claude Code plugins, browser profiles and any personal data. None of them is needed to run the project.
-
 ## Runtime dependencies (installed by `uv`, not redistributed here)
 
 All are permissive and compatible with any of the options below:
 FastAPI (MIT), Starlette (BSD-3-Clause), Uvicorn (BSD-3-Clause), SQLModel (MIT), SQLAlchemy (MIT),
 Pydantic (MIT), Alembic (MIT), Mako (MIT), Jinja2 (BSD-3-Clause), MarkupSafe (BSD-3-Clause),
 python-multipart (Apache-2.0), markdown-it-py (MIT), PyYAML (MIT), pypdf (BSD-3-Clause),
-certifi (MPL-2.0, unmodified use only), typing-extensions (PSF-2.0).
-Optional: Playwright (Apache-2.0). Development: pytest (MIT), httpx (BSD-3-Clause).
+tzdata (Apache-2.0), typing-extensions (PSF-2.0), and their permissive transitive dependencies
+(anyio, click, h11, idna, mdurl, pydantic-core, annotated-types, annotated-doc, typing-inspection,
+greenlet, opentelemetry-api; see `uv.lock`). FastAPI pulls in `opentelemetry-api`, which does nothing
+without an OpenTelemetry SDK and exporter; the project configures none.
+Optional: Playwright (Apache-2.0). Development: pytest (MIT), httpx (BSD-3-Clause), certifi (MPL-2.0,
+unmodified use only).
 System tools used when present but never bundled: a LaTeX distribution (`pdflatex`), `git`.
 
 ## Options
@@ -47,7 +48,7 @@ Choose Apache-2.0 instead if an explicit patent grant matters to you.
 
 - Large parts of the code and documents were produced with AI assistance under the maintainer's
   direction. Copyright protection for purely AI-generated material differs between jurisdictions. This
-  does not block an open-source release, but it is worth knowing before relying on copyright, e.g. for
+  does not block a release under an open license, but it is worth knowing before relying on copyright, e.g. for
   dual licensing.
 - "Claude" and "Claude Code" are Anthropic trademarks. The project is independent and must not suggest
   affiliation.

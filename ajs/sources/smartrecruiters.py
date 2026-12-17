@@ -42,6 +42,7 @@ NOTES = {
     "regions": "-",
     "salary": "not in the posting list",
     "description": "no (open the posting page for the text)",
+    "note": "The API host's robots.txt disallows generic bots: fetch one employer when the user asks, no bulk sweeps.",
 }
 
 

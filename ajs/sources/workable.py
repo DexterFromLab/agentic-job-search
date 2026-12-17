@@ -42,6 +42,7 @@ NOTES = {
     "regions": "-",
     "salary": "not in the widget listing",
     "description": "yes",
+    "note": "The documented public endpoint www.workable.com/api/accounts/<account>?details=true redirects here.",
 }
 
 
