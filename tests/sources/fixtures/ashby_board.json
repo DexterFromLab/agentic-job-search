@@ -1,0 +1,47 @@
+{
+  "apiVersion": "1",
+  "jobs": [
+    {
+      "id": "7d3f9c2a-1b4e-4c5d-8e6f-a1b2c3d4e5f6",
+      "title": "Machine Learning Engineer",
+      "department": "Research",
+      "team": "Perception",
+      "employmentType": "FullTime",
+      "location": "Exampletown",
+      "secondaryLocations": [{"location": "Remote (EU)", "address": {"postalAddress": {"addressCountry": "Germany"}}}],
+      "publishedAt": "2026-11-28T08:30:00.000+00:00",
+      "isListed": true,
+      "isRemote": false,
+      "workplaceType": "Hybrid",
+      "address": {"postalAddress": {"addressCountry": "DE", "addressLocality": "Exampletown"}},
+      "jobUrl": "https://jobs.ashbyhq.com/bluefin-analytics/7d3f9c2a-1b4e-4c5d-8e6f-a1b2c3d4e5f6",
+      "applyUrl": "https://jobs.ashbyhq.com/bluefin-analytics/7d3f9c2a-1b4e-4c5d-8e6f-a1b2c3d4e5f6/application",
+      "descriptionHtml": "<p>Train perception models.</p>",
+      "descriptionPlain": "Train perception models.",
+      "compensation": {
+        "compensationTierSummary": "EUR 70K - 90K",
+        "summaryComponents": [
+          {"compensationType": "Salary", "interval": "1 YEAR", "currencyCode": "EUR", "minValue": 70000, "maxValue": 90000},
+          {"compensationType": "EquityPercentage", "interval": "NONE", "minValue": 0.01, "maxValue": 0.05}
+        ]
+      }
+    },
+    {
+      "id": "8e4a0d3b-2c5f-4d6e-9f70-b2c3d4e5f6a7",
+      "title": "Internal Tools Intern",
+      "employmentType": "Intern",
+      "location": "Remote",
+      "isListed": true,
+      "isRemote": true,
+      "jobUrl": "https://jobs.ashbyhq.com/bluefin-analytics/8e4a0d3b-2c5f-4d6e-9f70-b2c3d4e5f6a7",
+      "descriptionPlain": "A paid internship.",
+      "compensation": {"summaryComponents": [{"compensationType": "EquityPercentage", "interval": "NONE"}]}
+    },
+    {
+      "id": "9f5b1e4c-3d60-4e7f-a081-c3d4e5f6a7b8",
+      "title": "Unlisted Role",
+      "isListed": false,
+      "jobUrl": "https://jobs.ashbyhq.com/bluefin-analytics/9f5b1e4c-3d60-4e7f-a081-c3d4e5f6a7b8"
+    }
+  ]
+}

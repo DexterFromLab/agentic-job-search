@@ -1,0 +1,33 @@
+[
+  {
+    "id": "0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0",
+    "text": "Platform Engineer",
+    "hostedUrl": "https://jobs.lever.co/northwind-logistics/0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0",
+    "applyUrl": "https://jobs.lever.co/northwind-logistics/0b1c2d3e-4f50-6172-8394-a5b6c7d8e9f0/apply",
+    "createdAt": 1764000000000,
+    "country": "de",
+    "workplaceType": "on-site",
+    "categories": {"commitment": "Full-time", "department": "Technology", "location": "Exampletown", "team": "Platform", "allLocations": ["Exampletown"]},
+    "descriptionPlain": "Northwind Logistics runs a fictional fleet of example trucks.",
+    "description": "<div>Northwind Logistics runs a fictional fleet of example trucks.</div>",
+    "lists": [
+      {"text": "What you will do", "content": "<li>Operate the CI/CD platform</li><li>Improve observability</li>"},
+      {"text": "Requirements", "content": "<li>Python</li><li>Linux</li>"},
+      {"text": "Nice to have", "content": "<li>Kubernetes</li>"},
+      {"text": "Our offer", "content": "<li>Bike leasing</li>"}
+    ],
+    "additionalPlain": "We welcome applications from everyone.",
+    "salaryRange": {"currency": "EUR", "interval": "per-year-salary", "min": 60000, "max": 75000}
+  },
+  {
+    "id": "1c2d3e4f-5061-7283-94a5-b6c7d8e9f0a1",
+    "text": "Logistics Data Analyst (Contract)",
+    "hostedUrl": "https://jobs.lever.co/northwind-logistics/1c2d3e4f-5061-7283-94a5-b6c7d8e9f0a1",
+    "createdAt": 1764500000000,
+    "workplaceType": "remote",
+    "categories": {"commitment": "Contract", "location": "Remote", "allLocations": ["Remote", "Exampletown"]},
+    "descriptionPlain": "Six-month analytics contract.",
+    "lists": [],
+    "salaryRange": {"currency": "EUR", "interval": "per-week-salary", "min": 1500, "max": 1800}
+  }
+]

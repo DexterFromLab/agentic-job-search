@@ -1,0 +1,37 @@
+{
+  "jobs": [
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acmerobotics/jobs/4000001",
+      "id": 4000001,
+      "internal_job_id": 9000001,
+      "title": "Senior Robotics Software Engineer",
+      "company_name": "Acme Robotics",
+      "updated_at": "2026-12-01T09:00:00-05:00",
+      "first_published": "2026-11-20T10:00:00-05:00",
+      "requisition_id": "ENG-101",
+      "location": {"name": "Remote - Europe"},
+      "metadata": null,
+      "content": "&lt;p&gt;Build motion planning for &lt;strong&gt;warehouse robots&lt;/strong&gt;.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;ROS 2&lt;/li&gt;&lt;li&gt;C++&lt;/li&gt;&lt;/ul&gt;",
+      "departments": [{"id": 11, "name": "Engineering", "parent_id": null, "child_ids": []}],
+      "offices": [{"id": 21, "name": "Remote", "location": "Europe", "parent_id": null, "child_ids": []}]
+    },
+    {
+      "absolute_url": "https://job-boards.greenhouse.io/acmerobotics/jobs/4000002",
+      "id": 4000002,
+      "title": "Field Service Technician",
+      "company_name": "Acme Robotics",
+      "updated_at": "2026-12-02T09:00:00-05:00",
+      "location": {"name": "Exampletown, Germany"},
+      "content": "&lt;p&gt;Install and maintain robots at customer sites.&lt;/p&gt;",
+      "departments": [],
+      "offices": []
+    },
+    {
+      "absolute_url": "not a url",
+      "id": 4000003,
+      "title": "Broken record without a link",
+      "location": {"name": "Exampletown"}
+    }
+  ],
+  "meta": {"total": 3}
+}

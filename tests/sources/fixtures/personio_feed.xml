@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<workzag-jobs>
+  <position>
+    <id>1500001</id>
+    <subcompany>Kestrel Automation GmbH</subcompany>
+    <office>Exampletown</office>
+    <additionalOffices><office>Remote</office></additionalOffices>
+    <department>Production</department>
+    <recruitingCategory>Technical</recruitingCategory>
+    <name>Mechatroniker (m/w/d)</name>
+    <jobDescriptions>
+      <jobDescription>
+        <name>Ihre Aufgaben</name>
+        <value><![CDATA[<ul><li>Wartung von Anlagen</li><li>Fehlersuche</li></ul>]]></value>
+      </jobDescription>
+      <jobDescription>
+        <name>Ihr Profil</name>
+        <value><![CDATA[<p>Abgeschlossene Ausbildung &amp; Erfahrung mit SPS.</p>]]></value>
+      </jobDescription>
+    </jobDescriptions>
+    <employmentType>permanent</employmentType>
+    <seniority>experienced</seniority>
+    <schedule>full-time</schedule>
+    <yearsOfExperience>1-2</yearsOfExperience>
+    <createdAt>2026-11-30T08:00:00+00:00</createdAt>
+  </position>
+  <position>
+    <id>1500002</id>
+    <subcompany>Kestrel Automation GmbH</subcompany>
+    <office>Exampletown</office>
+    <name>Ausbildung Industriekaufmann (m/w/d)</name>
+    <employmentType>trainee</employmentType>
+    <seniority>entry-level</seniority>
+    <createdAt>2026-12-01T08:00:00+00:00</createdAt>
+  </position>
+</workzag-jobs>

@@ -1,0 +1,31 @@
+{
+  "offset": 0,
+  "limit": 100,
+  "totalFound": 3,
+  "content": [
+    {
+      "id": "744000100000001",
+      "name": "Electrical Maintenance Technician",
+      "uuid": "00000000-0000-0000-0000-000000000001",
+      "refNumber": "REF-001",
+      "company": {"identifier": "HarborFoodsExample", "name": "Harbor Foods Example"},
+      "releasedDate": "2026-12-04T07:00:00.000Z",
+      "location": {"city": "Exampleville", "region": "Example Region", "country": "pl", "remote": false, "hybrid": false, "fullLocation": "Exampleville, Example Region, Poland"},
+      "department": {"id": "1", "label": "Maintenance"},
+      "function": {"id": "engineering", "label": "Engineering"},
+      "typeOfEmployment": {"id": "permanent", "label": "Full-time"},
+      "experienceLevel": {"id": "mid_senior_level", "label": "Mid-Senior Level"},
+      "language": {"code": "pl", "label": "Polish"}
+    },
+    {
+      "id": "744000100000002",
+      "name": "Graduate Production Planner",
+      "company": {"identifier": "HarborFoodsExample", "name": "Harbor Foods Example"},
+      "releasedDate": "2026-12-05T07:00:00.000Z",
+      "location": {"city": "Exampleville", "country": "pl", "remote": false, "hybrid": true},
+      "typeOfEmployment": {"id": "intern", "label": "Internship"},
+      "experienceLevel": {"id": "entry_level", "label": "Entry Level"},
+      "language": {"code": "en-GB"}
+    }
+  ]
+}

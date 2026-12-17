@@ -1,0 +1,15 @@
+{
+  "offset": 2,
+  "limit": 100,
+  "totalFound": 3,
+  "content": [
+    {
+      "id": "744000100000003",
+      "name": "Quality Inspector",
+      "company": {"identifier": "HarborFoodsExample", "name": "Harbor Foods Example"},
+      "releasedDate": "2026-12-06T07:00:00.000Z",
+      "location": {"city": "Exampleville", "country": "pl", "remote": true},
+      "typeOfEmployment": {"id": "temporary", "label": "Temporary"}
+    }
+  ]
+}

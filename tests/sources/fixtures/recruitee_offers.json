@@ -1,0 +1,47 @@
+{
+  "offers": [
+    {
+      "id": 610001,
+      "slug": "accounts-payable-specialist",
+      "title": "Accounts Payable Specialist",
+      "status": "published",
+      "careers_url": "https://bluefin.recruitee.com/o/accounts-payable-specialist",
+      "company_name": "Bluefin Analytics",
+      "department": "Finance",
+      "location": "Exampletown, Netherlands",
+      "city": "Exampletown",
+      "country": "Netherlands",
+      "country_code": "NL",
+      "remote": false,
+      "hybrid": true,
+      "on_site": false,
+      "employment_type_code": "fulltime_permanent",
+      "experience_code": "mid_level",
+      "published_at": "2026-12-01 09:15:00 UTC",
+      "description": "<p>Process supplier invoices.</p>",
+      "requirements": "<ul><li>Two years in accounts payable</li><li>Dutch or English</li></ul>",
+      "salary": {"min": "3800", "max": "4600", "period": "month", "currency": "EUR"}
+    },
+    {
+      "id": 610002,
+      "slug": "finance-trainee",
+      "title": "Finance Trainee",
+      "status": "published",
+      "company_name": "Bluefin Analytics",
+      "location": "Exampletown",
+      "remote": true,
+      "on_site": true,
+      "employment_type_code": "internship",
+      "experience_code": "student",
+      "published_at": "2026-12-02 10:00:00 UTC",
+      "salary": {"min": "1200", "max": null, "period": null, "currency": "EUR"}
+    },
+    {
+      "id": 610003,
+      "slug": "old-closed-role",
+      "title": "Closed Role",
+      "status": "closed",
+      "careers_url": "https://bluefin.recruitee.com/o/old-closed-role"
+    }
+  ]
+}
