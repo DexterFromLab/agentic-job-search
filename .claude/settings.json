@@ -11,7 +11,14 @@
       "Bash(git log)",
       "Bash(git log *)",
       "Bash(ls)",
-      "Bash(ls *)"
+      "Bash(ls *)",
+      "WebSearch",
+      "WebFetch",
+      "Read(~/agentic-job-search-data/**)",
+      "Write(~/agentic-job-search-data/drafts/**)",
+      "Edit(~/agentic-job-search-data/drafts/**)",
+      "Write(~/agentic-job-search-data/profile/*.yaml)",
+      "Edit(~/agentic-job-search-data/profile/*.yaml)"
     ],
     "ask": [
       "Bash(uv sync)",

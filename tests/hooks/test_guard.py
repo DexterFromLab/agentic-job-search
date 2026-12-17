@@ -352,3 +352,19 @@ def test_hook_reports_missing_rules_without_blocking(tmp_path: Path) -> None:
     proc = _run_guard({"tool_name": "Bash", "tool_input": {"command": "ls"}}, project=tmp_path)
     assert proc.returncode == 1 and proc.stdout == ""
     assert "could not be loaded" in proc.stderr
+
+
+@pytest.mark.parametrize(
+    "tool_name, expected",
+    [
+        ("mcp__claude_ai_Gmail__send_message", "ask"),
+        ("mcp__claude_ai_Gmail__reply", "ask"),
+        ("mcp__claude_ai_Gmail__forward", "ask"),
+        ("mcp__claude_ai_Gmail__create_draft", None),
+        ("mcp__claude_ai_Gmail__search_threads", None),
+        ("mcp__slack__post_message", "ask"),
+    ],
+)
+def test_outbound_mcp_tools_ask_first(tool_name, expected, ctx):
+    verdict = evaluate(tool_name, {"to": "someone@example.com", "body": "hi"}, ctx)
+    assert (verdict.decision if verdict else None) == expected

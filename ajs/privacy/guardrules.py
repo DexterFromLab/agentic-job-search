@@ -49,6 +49,7 @@ RULES = {
     "autonomy-raise": "raising policies.autonomy in profile.yaml by file edits (only the dashboard settings form may raise it)",
     "deps-install": "(ask) installing dependencies while .venv does not exist yet",
     "shell-stdin": "(ask) piping data into a shell (`… | sh`), e.g. downloaded installers or decoded strings",
+    "outbound-message": "(ask) MCP tools that send, reply, forward or post messages on the user's behalf",
 }
 
 REASONS = {
@@ -95,6 +96,8 @@ REASONS = {
     "scripts, decoded strings). It runs once the user has confirmed it.",
     "deps-install": "The project environment (.venv) does not exist yet: this command downloads and installs "
     "Python dependencies over the network. It runs once the user has agreed to install them.",
+    "outbound-message": "This tool sends something on the user's behalf (e-mail, reply, forward, message or post). "
+    "Show the user the exact text and recipient first; it runs only after the user confirms it here.",
 }
 
 
@@ -995,6 +998,11 @@ def _check_read(tool_name: str, tool_input: dict, ctx: Context) -> Verdict | Non
     return None
 
 
+_OUTBOUND_TOOL_RE = re.compile(
+    r"(?:^|_)(?:send|reply|forward|post|publish|invite|connect|comment|share)(?:_|$)", re.IGNORECASE
+)
+
+
 def _check_other(tool_name: str, tool_input: dict) -> Verdict | None:
     """WebFetch and MCP tools (e.g. a browser MCP): keep them away from approvals and browser data."""
     try:
@@ -1007,6 +1015,8 @@ def _check_other(tool_name: str, tool_input: dict) -> Verdict | None:
         return _deny("secret-read")
     if "sql" in tool_name.lower() and _WRITE_SQL_RE.search(text):
         return _deny("sqlite-write")
+    if tool_name.startswith("mcp__") and _OUTBOUND_TOOL_RE.search(tool_name.split("__")[-1]):
+        return Verdict("ask", "outbound-message", REASONS["outbound-message"])
     return None
 
 
