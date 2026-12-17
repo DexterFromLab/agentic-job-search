@@ -7,7 +7,7 @@ sends the tool call as JSON on stdin; this script prints nothing (the normal
 permission flow continues) or a decision such as
 
   {"hookSpecificOutput": {"hookEventName": "PreToolUse",
-    "permissionDecision": "deny", "permissionDecisionReason": "[ajs guard: …] …"}}
+    "permissionDecision": "deny", "permissionDecisionReason": "Agentic Job Search safety check (…): …"}}
 
 The reason is shown to the agent and says what to do instead. The rules live in
 ajs/privacy/guardrules.py (see RULES there) and are covered by
@@ -42,7 +42,7 @@ def _emit(decision: str, rule: str, reason: str) -> None:
                 "hookSpecificOutput": {
                     "hookEventName": "PreToolUse",
                     "permissionDecision": decision,
-                    "permissionDecisionReason": "[ajs guard: %s] %s" % (rule, reason),
+                    "permissionDecisionReason": "Agentic Job Search safety check (%s): %s" % (rule, reason),
                 }
             }
         )

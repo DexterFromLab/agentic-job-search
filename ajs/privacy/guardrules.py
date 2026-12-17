@@ -98,8 +98,8 @@ REASONS = {
     "may only lower it (`uv run ajs profile set policies.autonomy prepare_only`); other profile edits are fine.",
     "shell-stdin": "This command pipes data into a shell, so the guard cannot see what will run (installer "
     "scripts, decoded strings). It runs once the user has confirmed it.",
-    "deps-install": "The project environment (.venv) does not exist yet: this command downloads and installs "
-    "Python dependencies over the network. It runs once the user has agreed to install them.",
+    "deps-install": "This installs the project's Python parts into this folder (about a minute, needs internet; "
+    "nothing is installed system-wide). Choose Yes only if you agreed to the install in the chat.",
     "outbound-message": "This tool sends something on the user's behalf (e-mail, reply, forward, message or post). "
     "Show the user the exact text and recipient first; it runs only after the user confirms it here.",
     "dashboard-access": "The local dashboard is the user's own screen: approvals and settings there are decided by "
