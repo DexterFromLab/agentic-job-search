@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}What the assistant may do{% endblock %}
+{% block content %}
+<style>
+  .approval-code { font-family: monospace; font-size: 1.4rem; letter-spacing: .3rem; padding: .1rem .5rem; border: 2px solid var(--pico-primary); border-radius: .3rem; }
+  .warn-box { border-left: 4px solid #ef4444; padding-left: .75rem; }
+</style>
+<p><a href="/approvals">&larr; Approvals</a></p>
+<hgroup>
+  <h1>What the assistant may do</h1>
+  <p class="muted">Only you can let the assistant do more. It can always be asked to do less.</p>
+</hgroup>
+
+{% if message %}<article class="small"><strong>{{ message }}</strong></article>{% endif %}
+{% if error %}<article class="warn-box" role="alert"><strong>{{ error }}</strong></article>{% endif %}
+
+<form method="post" action="/settings/autonomy">
+  <input type="hidden" name="nonce" value="{{ nonce }}">
+  {% for level in levels %}
+  <article>
+    <label>
+      <input type="radio" name="level" value="{{ level }}"{% if level == current %} checked{% endif %}>
+      <strong>{{ texts[level][0] }}</strong>{% if level == current %} <small class="muted">(current)</small>{% endif %}
+    </label>
+    <p class="small">{{ texts[level][1] }}</p>
+  </article>
+  {% endfor %}
+  <p class="small">Whatever you choose: nothing is sent without your approval of the exact application on the Approvals page, and the assistant never logs in, creates accounts or solves captchas for you.</p>
+  <label><input type="checkbox" name="understood" value="yes"> I understand what the option I chose allows (needed only when allowing more)</label>
+  <p>Confirmation code (needed only when allowing more): <span class="approval-code">{{ code }}</span></p>
+  <fieldset role="group">
+    <input name="code" autocomplete="off" maxlength="8" placeholder="Type the code" aria-label="Type the confirmation code shown above">
+    <button type="submit">Save</button>
+  </fieldset>
+  <p class="small muted">This page is valid for {{ ttl_minutes }} minutes.</p>
+</form>
+{% endblock %}

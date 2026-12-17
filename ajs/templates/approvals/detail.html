@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Approve application{% endblock %}
+{% block content %}
+<style>
+  .approval-code { font-family: monospace; font-size: 1.6rem; letter-spacing: .35rem; padding: .1rem .5rem; border: 2px solid var(--pico-primary); border-radius: .3rem; }
+  .approval-box { border: 2px solid var(--pico-primary); }
+  .warn-box { border-left: 4px solid #ef4444; padding-left: .75rem; }
+  .answers td { vertical-align: top; }
+</style>
+<p><a href="/approvals">&larr; All approvals</a></p>
+<hgroup>
+  <h1>{{ v.offer.title if v.offer else 'Application ' ~ v.app.id }}{% if v.company %} · {{ v.company.name }}{% endif %}</h1>
+  <p class="muted">Package #{{ v.number }} · prepared {{ v.package.created_at|dt }} · fingerprint <code>{{ v.short_hash }}</code></p>
+</hgroup>
+
+{% if message %}<article class="small"><strong>{{ message }}</strong></article>{% endif %}
+{% if error %}<article class="warn-box" role="alert"><strong>{{ error }}</strong></article>{% endif %}
+
+{% if v.package.superseded_at %}
+<article class="warn-box"><strong>A newer package replaced this one.</strong> Approve the newer one instead.</article>
+{% elif not v.verification.ok %}
+<article class="warn-box"><strong>The files changed after this package was prepared.</strong> It cannot be approved: {{ v.verification.problems|join('; ') }}. The assistant must prepare it again.</article>
+{% elif v.blocked %}
+<article class="warn-box"><strong>This application cannot be sent:</strong> {{ v.blocked|join('; ') }}</article>
+{% endif %}
+
+{% if v.warnings %}
+<section class="warn-box">
+  <h2>Please look at this first</h2>
+  <ul>{% for w in v.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+
+<section>
+  <h2>Where it goes</h2>
+  <p>The employer's form: {{ m.ext_link(v.package.target_url) }}</p>
+  {% if v.offer and v.offer.url and v.offer.url != v.package.target_url %}<p class="small muted">The job posting: {{ m.ext_link(v.offer.url) }}</p>{% endif %}
+</section>
+
+<section>
+  <h2>CV</h2>
+  <p><a href="/approvals/{{ v.package.id }}/cv" target="_blank" rel="noopener">Open the CV that will be sent ({{ v.cv_file }})</a>
+    {% if v.cv %}<small class="muted"> · version “{{ v.cv.label }}”{% if v.cv.page_count %} · {{ v.cv.page_count }} page(s){% endif %} · check: {{ label('audit_status', v.cv.audit_status) }}</small>{% endif %}</p>
+</section>
+
+<section>
+  <h2>Letter</h2>
+  {% if v.letter is not none %}
+  <p class="small"><a href="/approvals/{{ v.package.id }}/letter" target="_blank" rel="noopener">Open the letter file ({{ v.letter_file }})</a></p>
+  <div class="prose">{{ v.letter }}</div>
+  {% else %}{{ m.empty("No letter in this package.") }}{% endif %}
+</section>
+
+<section>
+  <h2>Answers to the form's questions</h2>
+  {% if v.questions %}
+  <table class="answers">
+    <thead><tr><th>Question on the form</th><th>Answer</th><th>Where the answer comes from</th></tr></thead>
+    <tbody>
+      {% for a in v.questions %}
+      <tr>
+        <td>{{ a.question }}{% if a.required %} <small class="muted">(required)</small>{% endif %}</td>
+        <td class="prose">{{ v.answer_text(a) or '—' }}</td>
+        <td class="small">{{ v.source_labels.get(a.source, a.source) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}{{ m.empty("No extra questions in this package.") }}{% endif %}
+</section>
+
+<section>
+  <h2>Consents</h2>
+  {% if v.required_consents %}
+  <p class="small">The form requires these. They will be ticked:</p>
+  <ul>{% for c in v.required_consents %}<li>{{ c.question }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if v.optional_consents %}
+  <p class="small">Optional ones:</p>
+  <ul>{% for c in v.optional_consents %}<li>{{ c.question }} — <strong>{{ 'will be ticked' if c.answer else 'stays unticked' }}</strong></li>{% endfor %}</ul>
+  {% endif %}
+  {% if not v.consents %}{{ m.empty("No consents listed. If the form shows one that is not listed here, sending stops and you will be asked.") }}{% endif %}
+</section>
+
+{% if v.approvals %}
+<section>
+  <h2>Your approvals of this package</h2>
+  <ul>
+    {% for row in v.approvals %}
+    <li>{{ label('approval_scope', row.a.scope) }} <small class="muted">· {{ row.a.approved_at|dt }}
+      {% if row.problem %} · not usable: {{ row.problem }}{% else %} · valid{% endif %}</small></li>
+    {% endfor %}
+  </ul>
+  {% if revoke_nonce %}
+  <form method="post" action="/approvals/{{ v.package.id }}/revoke">
+    <input type="hidden" name="nonce" value="{{ revoke_nonce }}">
+    <button type="submit" class="secondary outline">Withdraw my approval</button>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if can_approve %}
+<article class="approval-box">
+  <header><strong>Approve sending this exact package</strong></header>
+  <form method="post" action="/approvals/{{ v.package.id }}/approve">
+    <input type="hidden" name="nonce" value="{{ approve_nonce }}">
+    <fieldset>
+      <legend>Who sends it?</legend>
+      <label><input type="radio" name="scope" value="user_submits" checked> I send it myself (the assistant gives me the link, the CV and the answers)</label>
+      {% if v.automation_allowed %}
+      <label><input type="radio" name="scope" value="automation_submits"> The assistant may send it for me, once, exactly as shown here</label>
+      {% else %}
+      <p class="small muted">The assistant may not send applications with your current settings (<a href="/settings/autonomy">change</a>).</p>
+      {% endif %}
+    </fieldset>
+    <label><input type="checkbox" name="reviewed" value="yes"> I reviewed the CV, the letter and the answers. This is what may be sent.</label>
+    <p>Confirmation code: <span class="approval-code">{{ approve_code }}</span></p>
+    <fieldset role="group">
+      <input name="code" autocomplete="off" maxlength="8" placeholder="Type the code" aria-label="Type the confirmation code shown above">
+      <button type="submit">Approve</button>
+    </fieldset>
+    <p class="small muted">This page is valid for {{ ttl_minutes }} minutes. If the CV, letter, answers or link change, this approval stops being valid.</p>
+  </form>
+</article>
+{% endif %}
+
+{% if v.submissions %}
+<section>
+  <h2>Sending attempts</h2>
+  <ul>
+    {% for s in v.submissions %}
+    <li>{{ label('submission_method', s.method) }} · {{ s.started_at|dt }} · <strong>{{ label('submission_result', s.result) if s.result else 'interrupted (no result recorded)' }}</strong>{% if s.detail %} <small class="muted">· {{ s.detail[:200] }}</small>{% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

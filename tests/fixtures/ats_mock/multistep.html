@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Apply – Robotics Integration Engineer</title></head>
+<body>
+  <h1>Robotics Integration Engineer</h1>
+  <form id="apply" action="/submit/multistep" method="post" enctype="multipart/form-data">
+    <fieldset id="step1">
+      <legend>Step 1 of 2: your details</legend>
+      <p><label for="first">First name *</label> <input id="first" name="first_name" required></p>
+      <p><label for="last">Last name *</label> <input id="last" name="last_name" required></p>
+      <p><label for="email">E-mail *</label> <input id="email" name="email" type="email" required></p>
+      <p><label for="phone">Phone *</label> <input id="phone" name="phone" type="tel" required></p>
+      <p><button type="button" id="next">Next</button></p>
+    </fieldset>
+    <fieldset id="step2" style="display:none">
+      <legend>Step 2 of 2: documents</legend>
+      <p><label for="cv">CV (PDF) *</label> <input id="cv" name="cv" type="file" accept=".pdf"></p>
+      <p><label for="start">Earliest start date *</label> <input id="start" name="start"></p>
+      <p id="consents"><label><input type="checkbox" name="consent_this" value="yes"> I consent to the processing of my personal data for this recruitment. *</label></p>
+      <p><button type="submit">Send application</button></p>
+    </fieldset>
+  </form>
+  <script>
+    document.getElementById('next').addEventListener('click', () => {
+      const first = document.getElementById('first'), email = document.getElementById('email');
+      if (!first.value || !email.value) { first.setAttribute('aria-invalid', 'true'); return; }
+      document.body.dataset.nextClicked = 'yes';
+      document.getElementById('step1').style.display = 'none';
+      document.getElementById('step2').style.display = 'block';
+      if (location.search.includes('extra=1')) {
+        const p = document.createElement('p');
+        p.innerHTML = '<label><input type="checkbox" name="consent_check" value="yes"> I agree to a background check by a third-party screening provider. *</label>';
+        document.getElementById('consents').after(p);
+      }
+    });
+  </script>
+</body></html>

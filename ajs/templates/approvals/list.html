@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Approvals{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Approvals</h1>
+  <p class="muted">Nothing is sent without your approval here. You approve one exact package: this CV, this letter, these answers, this form link. Any change needs a new approval.</p>
+</hgroup>
+
+<p class="small">What the assistant may do now: <strong>{{ autonomy_text.get(autonomy, (autonomy, ''))[0] }}</strong>.
+  <a href="/settings/autonomy">Change this setting</a></p>
+
+<section>
+  <h2>Waiting for your approval <span class="muted">{{ waiting|length }}</span></h2>
+  {% if waiting %}
+  {% for v in waiting %}
+  <article>
+    <header>
+      <strong>{{ v.offer.title if v.offer else 'Application ' ~ v.app.id }}</strong>{% if v.company %} · {{ v.company.name }}{% endif %}
+      <small class="muted"> · package #{{ v.number }} · prepared {{ v.package.created_at|dt }}</small>
+    </header>
+    {% if not v.verification.ok %}<p class="small"><span class="badge warn">Changed</span> The files changed after preparing; the assistant must prepare it again.</p>{% endif %}
+    {% if v.warnings %}<p class="small"><span class="badge warn">Check</span> {{ v.warnings|length }} thing(s) to look at before approving.</p>{% endif %}
+    <p class="small">CV{% if v.letter_file %}, letter{% endif %}, {{ v.questions|length }} answer(s), {{ v.consents|length }} consent(s). Form: {{ v.package.target_url }}</p>
+    <a href="/approvals/{{ v.package.id }}" role="button" class="outline">Review and decide</a>
+  </article>
+  {% endfor %}
+  {% else %}
+  {{ m.empty("Nothing is waiting for your approval.") }}
+  {% endif %}
+</section>
+
+<section>
+  <h2>Approved, not sent yet <span class="muted">{{ approved|length }}</span></h2>
+  {% if approved %}
+  <ul>
+    {% for v in approved %}
+    <li><a href="/approvals/{{ v.package.id }}">{{ v.offer.title if v.offer else 'Application ' ~ v.app.id }}</a>{% if v.company %} · {{ v.company.name }}{% endif %}
+      <small class="muted"> · {% for a in v.usable %}{{ label('approval_scope', a.scope) }}{% if not loop.last %}, {% endif %}{% endfor %}</small></li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ m.empty("No approved packages are waiting to be sent.") }}{% endif %}
+</section>
+
+{% if recent %}
+<section>
+  <h2>Recent approvals</h2>
+  <ul>
+    {% for r in recent %}
+    <li>{% if r.package %}<a href="/approvals/{{ r.package.id }}">{{ r.offer.title if r.offer else 'package ' ~ r.package.id }}</a>{% endif %}
+      <small class="muted"> · package #{{ r.number }} · {{ label('approval_scope', r.a.scope) }} · {{ r.a.approved_at|dt }}
+      {% if r.a.consumed_at %} · used {{ r.a.consumed_at|dt }}{% elif r.a.revoked_at %} · withdrawn {{ r.a.revoked_at|dt }}{% endif %}</small></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}

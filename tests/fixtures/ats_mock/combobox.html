@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Acme Robotics careers</title>
+<style>
+  .selectize-input { border: 1px solid #999; padding: 6px; min-height: 20px; cursor: pointer; }
+  .selectize-dropdown { border: 1px solid #999; background: #fff; }
+  .selectize-dropdown .option { padding: 4px; cursor: pointer; }
+  #modal { position: fixed; inset: 20px; background: #fff; border: 2px solid #333; padding: 16px; overflow: auto; }
+</style></head>
+<body>
+  <h1>Open positions</h1>
+  <div role="dialog" aria-modal="true" id="modal">
+    <h2>Apply: Robotics Integration Engineer</h2>
+    <form id="apply" action="/submit/combobox" method="post" enctype="multipart/form-data">
+      <p><label for="name">Full name *</label> <input id="name" name="name" required></p>
+      <p><label for="email">E-mail *</label> <input id="email" name="email" type="email" required></p>
+      <p><label for="cv">CV *</label> <input id="cv" name="cv" type="file" accept=".pdf" required></p>
+      <div><label for="contract">Preferred contract type *</label>
+        <select id="contract" name="contract" style="display:none">
+          <option value=""></option><option>Employment contract</option><option>B2B contract</option><option>Freelance</option>
+        </select>
+        <div class="selectize-control single">
+          <div class="selectize-input" tabindex="0"><input type="text" autocomplete="off" placeholder="Select..." style="border:0"></div>
+          <div class="selectize-dropdown" style="display:none">
+            <div class="option" data-value="Employment contract">Employment contract</div>
+            <div class="option" data-value="B2B contract">B2B contract</div>
+            <div class="option" data-value="Freelance">Freelance</div>
+          </div>
+        </div></div>
+      <p><label><input type="checkbox" name="consent_this" value="yes" required> I agree to the processing of my personal data for this recruitment. *</label></p>
+      <p><button type="submit">Send application</button></p>
+    </form>
+  </div>
+  <script>
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { document.body.dataset.escape = 'pressed'; const m = document.getElementById('modal'); if (m) m.remove(); }
+    });
+    const box = document.querySelector('.selectize-input'), drop = document.querySelector('.selectize-dropdown');
+    const select = document.getElementById('contract'), text = box.querySelector('input');
+    const filter = () => drop.querySelectorAll('.option').forEach(o => {
+      o.style.display = o.textContent.toLowerCase().includes(text.value.toLowerCase()) ? '' : 'none';
+    });
+    box.addEventListener('click', () => { drop.style.display = 'block'; filter(); });
+    text.addEventListener('input', filter);
+    drop.querySelectorAll('.option').forEach(o => o.addEventListener('click', () => {
+      select.value = o.dataset.value;
+      box.querySelectorAll('.item').forEach(i => i.remove());
+      const item = document.createElement('div'); item.className = 'item'; item.textContent = o.dataset.value;
+      box.insertBefore(item, text); text.value = ''; drop.style.display = 'none';
+    }));
+    document.addEventListener('mousedown', e => { if (!e.target.closest('.selectize-control')) drop.style.display = 'none'; });
+    document.getElementById('apply').addEventListener('submit', e => {
+      if (!select.value) { e.preventDefault(); box.setAttribute('aria-invalid', 'true'); }
+    });
+  </script>
+</body></html>

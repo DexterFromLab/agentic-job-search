@@ -733,7 +733,8 @@ def _letter_for_path(paths: DataPaths, application_id: int, path: str | None) ->
 def lock_application_documents(session: Session, paths: DataPaths, application_id: int) -> dict[str, Any]:
     """Lock what was sent for an application: its CV version and its cover letter.
 
-    The letter is the one in the latest application package, else the newest letter.
+    The letter is the one in the latest application package. Only when the application was sent
+    without any package (the user applied on their own) is the newest letter assumed to be the sent one.
     Call this when the application is sent.
     """
     app = get_or_404(session, Application, application_id, "Application")
@@ -748,9 +749,11 @@ def lock_application_documents(session: Session, paths: DataPaths, application_i
         .where(ApplicationPackage.application_id == application_id)
         .order_by(col(ApplicationPackage.id).desc())
     ).first()
-    letter = _letter_for_path(paths, application_id, package.letter_path) if package else None
-    if letter is None and list_letters(paths, application_id):
-        letter = list_letters(paths, application_id)[-1]
+    if package is not None:
+        letter = _letter_for_path(paths, application_id, package.letter_path) if package.letter_path else None
+    else:
+        letters = list_letters(paths, application_id)
+        letter = letters[-1] if letters else None
     if letter is not None:
         locked["letter"] = lock_letter(paths, application_id, letter.get("number"))
     return locked

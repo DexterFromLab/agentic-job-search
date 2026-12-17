@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Apply – Acme Robotics</title></head>
+<body>
+  <h1>Robotics Integration Engineer</h1>
+  <form id="apply" action="/submit/consents" method="post" enctype="multipart/form-data">
+    <p><label for="name">Full name *</label> <input id="name" name="name" required></p>
+    <p><label for="email">E-mail *</label> <input id="email" name="email" type="email" required></p>
+    <p><label for="cv">CV *</label> <input id="cv" name="cv" type="file" accept=".pdf" required></p>
+    <fieldset>
+      <legend>How should your application be reviewed? *</legend>
+      <label><input type="radio" name="review" value="ai" required> Automated screening with AI</label>
+      <label><input type="radio" name="review" value="manual"> Manual review by a recruiter</label>
+    </fieldset>
+    <p><label><input type="checkbox" id="all" name="select_all"> Select all</label></p>
+    <p><label><input type="checkbox" name="consent_this" value="yes" required> I consent to the processing of my personal data for the purpose of this recruitment process. *</label></p>
+    <p><label><input type="checkbox" name="consent_future" value="yes"> Keep my data for future recruitment processes (12 months).</label></p>
+    <p><label><input type="checkbox" name="consent_marketing" value="yes" checked> Send me marketing news and offers.</label></p>
+    <p><button type="submit">Submit application</button></p>
+  </form>
+  <script>
+    document.getElementById('all').addEventListener('change', e => {
+      document.querySelectorAll('input[name^=consent]').forEach(c => { c.checked = e.target.checked; });
+    });
+  </script>
+</body></html>

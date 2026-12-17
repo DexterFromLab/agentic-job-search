@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Robotics Integration Engineer – Acme Robotics careers</title></head>
+<body>
+  <div id="cookie-banner" style="position:fixed;bottom:0;left:0;right:0;background:#eee;padding:12px;z-index:10">
+    We use cookies to improve this site.
+    <button type="button" onclick="document.body.dataset.cookies='all';this.parentElement.remove()">Accept all</button>
+    <button type="button" onclick="document.body.dataset.cookies='necessary';this.parentElement.remove()">Reject all</button>
+  </div>
+  <header><input id="search" placeholder="Search jobs" aria-label="Search jobs"> <button type="button">Search</button></header>
+  <h1>Robotics Integration Engineer</h1>
+  <p>Acme Robotics · Remote · Full time</p>
+  <form id="apply" action="/submit/simple" method="post" enctype="multipart/form-data">
+    <p><button type="button" onclick="document.body.dataset.social='clicked'">Apply with LinkedIn</button></p>
+    <p><label for="first">First name *</label> <input id="first" name="first_name" required></p>
+    <p><label for="last">Last name *</label> <input id="last" name="last_name" required></p>
+    <p><label for="email">E-mail *</label> <input id="email" name="email" type="email" required></p>
+    <p><label for="phone">Phone *</label> <input id="phone" name="phone" type="tel" required></p>
+    <input name="website" id="hp" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;top:0">
+    <p><label for="cv">Resume / CV *</label> <input id="cv" name="cv" type="file" accept=".pdf" required></p>
+    <p><label for="photo">Photo (optional)</label> <input id="photo" name="photo" type="file" accept="image/*"></p>
+    <p><label for="notice">Notice period *</label>
+      <select id="notice" name="notice" required>
+        <option value="">Please select</option><option>Immediately</option><option>1 month</option><option>3 months</option>
+      </select></p>
+    <p><label for="ref">Who referred you? (optional)</label> <input id="ref" name="referrer"></p>
+    <p><label for="msg">Message to the hiring team</label> <textarea id="msg" name="message" maxlength="1000"></textarea></p>
+    <p><label><input type="checkbox" name="consent_this" value="yes" required> I agree to the processing of my personal data for the purpose of this recruitment. *</label></p>
+    <p><label><input type="checkbox" name="consent_future" value="yes" checked> I agree to be contacted about future job openings (talent pool).</label></p>
+    <p><button type="submit">Submit application</button></p>
+  </form>
+  <footer>
+    <form id="newsletter" action="/submit/newsletter" method="post">
+      <label for="nl-email">Get job alerts by e-mail</label> <input id="nl-email" type="email" name="nl_email">
+      <button type="submit">Subscribe</button>
+    </form>
+  </footer>
+</body></html>

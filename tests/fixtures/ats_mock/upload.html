@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Apply – Acme Robotics</title>
+<style>.dropzone { border: 2px dashed #888; padding: 20px; margin: 8px 0; }</style></head>
+<body>
+  <h1>Robotics Integration Engineer</h1>
+  <form id="apply" action="/submit/upload" method="post" enctype="multipart/form-data">
+    <p><label for="name">Full name *</label> <input id="name" name="name" required></p>
+    <p><label for="email">E-mail *</label> <input id="email" name="email" type="email" required></p>
+    <div class="dropzone">
+      <label for="resume">Upload your resume (PDF) *</label>
+      <input type="file" id="resume" name="resume" accept="application/pdf" aria-required="true" style="display:none">
+      <span id="resume-name">Drop a file here</span>
+    </div>
+    <p><label for="avatar">Profile picture</label> <input type="file" id="avatar" name="avatar" accept="image/png,image/jpeg"></p>
+    <p><label for="letter">Cover letter (PDF, optional)</label> <input type="file" id="letter" name="cover_letter" accept="application/pdf"></p>
+    <p><label><input type="checkbox" name="consent_this" value="yes" required> I agree to the processing of my personal data for this recruitment. *</label></p>
+    <p><button type="submit">Submit application</button></p>
+  </form>
+  <script>
+    const resume = document.getElementById('resume');
+    resume.addEventListener('change', () => { document.getElementById('resume-name').textContent = resume.files[0] ? 'Attached: ' + resume.files[0].name : ''; });
+  </script>
+</body></html>
