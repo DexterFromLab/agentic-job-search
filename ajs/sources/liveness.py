@@ -33,6 +33,12 @@ PROMINENT_CHARS = 400  # alert boxes can wrap a lot; only their beginning counts
 MANUAL_ONLY_SOURCES = {"linkedin"}
 MANUAL_ONLY_HOSTS = ("linkedin.com", "xing.com")
 
+
+def is_manual_only_url(url: str) -> bool:
+    """Professional networks whose terms forbid bots: never fetched, opened, filled or submitted automatically."""
+    host = (urlsplit(url or "").hostname or "").lower().rstrip(".")
+    return any(host == h or host.endswith("." + h) for h in MANUAL_ONLY_HOSTS)
+
 _NOUN_EN = r"(?:job|position|role|vacancy|posting|job posting|job ad|job advert|opening|opportunity|listing|requisition)"
 _NOUN_PL = r"(?:oferta(?: pracy)?|ogłoszenie|rekrutacja|nabór)"
 _NOUN_DE = r"(?:stelle|stellenanzeige|stellenausschreibung|ausschreibung|position|anzeige|stellenangebot|vakanz)"

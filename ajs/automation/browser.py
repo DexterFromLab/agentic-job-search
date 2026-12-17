@@ -156,12 +156,9 @@ def check_navigation(url: str, paths: DataPaths | None) -> None:
 
 def is_manual_only_url(url: str) -> bool:
     """Sites whose terms forbid bots: never opened, filled or submitted by the automation browser."""
-    from urllib.parse import urlsplit
+    from ..sources.liveness import is_manual_only_url as manual_only
 
-    from ..sources.liveness import MANUAL_ONLY_HOSTS
-
-    host = (urlsplit(url).hostname or "").lower().rstrip(".")
-    return any(host == h or host.endswith("." + h) for h in MANUAL_ONLY_HOSTS)
+    return manual_only(url)
 
 
 @contextlib.contextmanager

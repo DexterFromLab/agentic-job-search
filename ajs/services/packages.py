@@ -468,6 +468,12 @@ class PrepareResult:
         }
 
 
+def _manual_only(url: str) -> bool:
+    from ..sources.liveness import is_manual_only_url
+
+    return is_manual_only_url(url)
+
+
 def _check_target_url(url: str | None, paths: DataPaths) -> str:
     if not url or not url.strip():
         raise ServiceError("No target URL: the offer has no link. Pass --target-url with the application form address.")
@@ -475,6 +481,11 @@ def _check_target_url(url: str | None, paths: DataPaths) -> str:
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.netloc:
         raise ServiceError(f"Target URL must be an http(s) address of the employer's form, not '{url[:80]}'")
+    if _manual_only(url):
+        raise PolicyBlocked(
+            "Professional networks (LinkedIn, XING) forbid automated use: the user applies there in their own browser "
+            "with the prepared CV and answers. Record it afterwards with `ajs apply mark-sent APP --user-reported \"…\"`."
+        )
     if is_dashboard_url(url, paths):
         raise PolicyBlocked("The target URL points to this dashboard; a package can only target an employer's form.")
     return url
@@ -501,20 +512,19 @@ def _load_master(paths: DataPaths) -> Any:
         return None
 
 
-def _audit_warnings(master: Any, text: str, what: str, allowed_terms: list[str]) -> list[str]:
+def _audit_findings(master: Any, text: str, what: str, allowed_terms: list[str]) -> tuple[list[str], list[str]]:
+    """Claim audit of free text: (errors, notes). Errors are claims the master CV contradicts or lacks."""
     if master is None or not text.strip():
-        return []
+        return [], []
     try:
         from ..cv import audit_text
 
         report = audit_text(text, master, allowed_terms=allowed_terms, source=what)
-    except Exception:  # noqa: BLE001
-        return []
-    out = []
-    for finding in report.findings:
-        if finding.severity in ("error", "needs_confirmation"):
-            out.append(f"{what}: {finding.message}")
-    return out[:10]
+    except Exception:  # noqa: BLE001 - an audit failure must not hide the rest of the checks
+        return [], [f"{what}: the claim audit could not run; read it once more"]
+    errors = [f"{what}: {f.message}" for f in report.findings if f.severity == "error"]
+    notes = [f"{what}: {f.message}" for f in report.findings if f.severity == "needs_confirmation"]
+    return errors[:10], notes[:10]
 
 
 def _letter_text(path: Path) -> str:
@@ -526,6 +536,18 @@ def _letter_text(path: Path) -> str:
         except Exception:  # noqa: BLE001
             return ""
     return path.read_text(encoding="utf-8", errors="replace")
+
+
+def _remove_package_dir(directory: Path) -> None:
+    """Delete a package folder whose package was never recorded (its files are read-only)."""
+    if not directory.is_dir():
+        return
+    for child in directory.iterdir():
+        try:
+            child.chmod(0o600)
+        except OSError:
+            pass
+    shutil.rmtree(directory, ignore_errors=True)
 
 
 def _lock(path: Path) -> None:
@@ -601,12 +623,21 @@ def prepare_package(
         )
     if cv.offer_id is not None and cv.offer_id != offer.id:
         warnings.append(f"CV version {cv.id} was made for another offer ({cv.offer_id}); check it fits this one")
+    blockers: list[str] = []
     if cv.audit_status == "flagged":
-        warnings.append("the CV claim audit found problems that you have not accepted yet")
+        blockers.append(
+            f"CV version {cv.id}: the claim audit found problems. Fix the wording (new version), confirm facts with "
+            f"`ajs cv confirm`, or, if the user read each flag and accepts it, `ajs cv audit {cv.id} --accept --reason \"…\"`."
+        )
     elif cv.audit_status == "not_run":
-        warnings.append("the CV was not checked for unsupported claims (`ajs cv audit`)")
+        blockers.append(f"CV version {cv.id} was not checked for unsupported claims: run `ajs cv audit {cv.id}`.")
+    elif cv.audit_status == "accepted_by_user":
+        warnings.append("the CV has claim-audit flags that you accepted")
     if cv.ats_ok is False:
-        warnings.append("the CV failed the text-extraction (ATS) check")
+        blockers.append(
+            f"CV version {cv.id} failed the text-extraction (ATS) check (`ajs cv ats-check {cv.id}`): an applicant "
+            "tracking system may not read it. Render it again (simpler layout or another engine) or print a new PDF."
+        )
     max_pages = policies(profile).get("cv_max_pages")
     if max_pages and cv.page_count and cv.page_count > max_pages:
         warnings.append(f"the CV has {cv.page_count} pages; your limit is {max_pages}")
@@ -635,10 +666,22 @@ def prepare_package(
                     "Render and check it again; never send a file whose content was not reviewed."
                 )
             if rendered.get("audit_status") == "flagged":
-                warnings.append("the letter claim audit found problems that you have not accepted yet")
-        elif _inside_letters(paths, letter_src):
-            warnings.append("this letter was rendered for another application; check it fits this offer")
-        warnings += _audit_warnings(master, _letter_text(letter_src), "letter", allowed)
+                blockers.append(
+                    f"Cover letter #{rendered.get('number')}: the claim audit found problems. Fix the wording, or, if the "
+                    f"user read each flag and accepts it, `ajs cv audit --letter {app.id} --accept --reason \"…\"`."
+                )
+            elif rendered.get("audit_status") == "accepted_by_user":
+                warnings.append("the letter has claim-audit flags that you accepted")
+        else:
+            if _inside_letters(paths, letter_src):
+                warnings.append("this letter was rendered for another application; check it fits this offer")
+            errors, notes = _audit_findings(master, _letter_text(letter_src), "letter", allowed)
+            if errors:
+                blockers.append(
+                    "The letter states claims the master CV does not support. Fix the wording, or render it with "
+                    f"`ajs cv letter {app.id}` so its audit can be reviewed and accepted: " + "; ".join(errors)
+                )
+            warnings += notes
 
     # Answers.
     items: list[dict[str, Any]] = []
@@ -662,13 +705,18 @@ def prepare_package(
             )
         answers_bytes = (json.dumps(items, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode("utf-8")
         answers_sha = sha256_bytes(answers_bytes)
-        drafted = " ".join(
-            answer_text(i) for i in items if i["source"] in ("agent_draft", "master_cv") and isinstance(i["answer"], str)
-        )
-        warnings += _audit_warnings(master, drafted, "answers", allowed)
+        # Every answer that states something is checked, whatever its source: a stale or overstated saved
+        # answer is as harmful as a drafted one. Findings are warnings shown on the approval page, because
+        # logistics answers (notice period, salary, start date) contain numbers the master CV cannot hold.
+        for label, sources in (("answers", ("agent_draft", "master_cv", "standard_answers")), ("your answers", ("user",))):
+            text = " ".join(answer_text(i) for i in items if i["source"] in sources and isinstance(i["answer"], str))
+            errors, notes = _audit_findings(master, text, label, allowed)
+            warnings += errors + notes
         if any(i["source"] == "agent_draft" for i in items):
             warnings.append("some answers were drafted by the assistant and confirmed by you: read them once more")
 
+    if blockers:
+        raise PolicyBlocked("The package was not prepared: fix these first.", details=blockers)
     url = _check_target_url(target_url or offer.url, paths)
     package_hash = compute_package_hash(
         application_id=app.id,  # type: ignore[arg-type]
@@ -694,93 +742,98 @@ def prepare_package(
     if target_dir.exists():
         raise ServiceError(f"{target_dir} already exists; the artifacts folder is out of sync with the database")
     target_dir.mkdir(parents=True)
-    display = getattr(getattr(master, "person", None), "name", "") or (profile.get("candidate") or {}).get("display_name")
-    cv_name = _cv_upload_name(display, ".pdf")
-    shutil.copyfile(cv_source, target_dir / cv_name)
-    letter_name = None
-    if letter_src is not None:
-        letter_name = f"cover-letter{letter_src.suffix.lower()}"
-        shutil.copyfile(letter_src, target_dir / letter_name)
-    if answers_bytes is not None:
-        (target_dir / ANSWERS_FILE).write_bytes(answers_bytes)
-    copied = {"cv": sha256_file(target_dir / cv_name)}
-    if letter_name:
-        copied["letter"] = sha256_file(target_dir / letter_name)
-    if copied["cv"] != cv_sha or (letter_name and copied["letter"] != letter_sha):
-        raise ServiceError("A file changed while it was being copied into the package; try again.")
+    try:
+        display = getattr(getattr(master, "person", None), "name", "") or (profile.get("candidate") or {}).get("display_name")
+        cv_name = _cv_upload_name(display, ".pdf")
+        shutil.copyfile(cv_source, target_dir / cv_name)
+        letter_name = None
+        if letter_src is not None:
+            letter_name = f"cover-letter{letter_src.suffix.lower()}"
+            shutil.copyfile(letter_src, target_dir / letter_name)
+        if answers_bytes is not None:
+            (target_dir / ANSWERS_FILE).write_bytes(answers_bytes)
+        copied = {"cv": sha256_file(target_dir / cv_name)}
+        if letter_name:
+            copied["letter"] = sha256_file(target_dir / letter_name)
+        if copied["cv"] != cv_sha or (letter_name and copied["letter"] != letter_sha):
+            raise ServiceError("A file changed while it was being copied into the package; try again.")
 
-    required_consents = [i["question"] for i in items if i["kind"] == "consent" and i.get("consent") == "required"]
-    meta = {
-        "number": number,
-        "dir": rel_dir.as_posix(),
-        "cv_file": cv_name,
-        "letter_file": letter_name,
-        "answers_file": ANSWERS_FILE if answers_bytes is not None else None,
-        "warnings": warnings,
-        "required_consents": required_consents,
-        "cv_source": str(cv_source),
-        "letter_source": str(letter_src) if letter_src else None,
-        "letter_number": rendered.get("number") if rendered is not None else None,
-        "answers_source": str(Path(answers_path).expanduser()) if answers_path else None,
-    }
-    (target_dir / MANIFEST_FILE).write_text(
-        json.dumps({**meta, "package_hash": package_hash, "cv_sha256": cv_sha, "letter_sha256": letter_sha,
-                    "answers_sha256": answers_sha, "target_url": url, "application_id": app.id, "offer_id": offer.id},
-                   ensure_ascii=False, indent=2),
-        encoding="utf-8",
-    )
-    for child in target_dir.iterdir():
-        _lock(child)
+        required_consents = [i["question"] for i in items if i["kind"] == "consent" and i.get("consent") == "required"]
+        meta = {
+            "number": number,
+            "dir": rel_dir.as_posix(),
+            "cv_file": cv_name,
+            "letter_file": letter_name,
+            "answers_file": ANSWERS_FILE if answers_bytes is not None else None,
+            "warnings": warnings,
+            "required_consents": required_consents,
+            "cv_source": str(cv_source),
+            "letter_source": str(letter_src) if letter_src else None,
+            "letter_number": rendered.get("number") if rendered is not None else None,
+            "answers_source": str(Path(answers_path).expanduser()) if answers_path else None,
+        }
+        (target_dir / MANIFEST_FILE).write_text(
+            json.dumps({**meta, "package_hash": package_hash, "cv_sha256": cv_sha, "letter_sha256": letter_sha,
+                        "answers_sha256": answers_sha, "target_url": url, "application_id": app.id, "offer_id": offer.id},
+                       ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+        for child in target_dir.iterdir():
+            _lock(child)
 
-    # Supersede older packages: their approvals stop matching.
-    superseded = []
-    for old in packages_of(session, app.id):  # type: ignore[arg-type]
-        if old.superseded_at is None:
-            old.superseded_at = now_utc()
-            session.add(old)
-            superseded.append(old.id)
-            for decision in session.exec(
-                select(Decision).where(Decision.entity_type == "package", Decision.entity_id == old.id, Decision.status == "pending")
-            ).all():
-                cancel_decision(session, decision.id, reason=f"replaced by package #{number}")  # type: ignore[arg-type]
+        # Supersede older packages: their approvals stop matching.
+        superseded = []
+        for old in packages_of(session, app.id):  # type: ignore[arg-type]
+            if old.superseded_at is None:
+                old.superseded_at = now_utc()
+                session.add(old)
+                superseded.append(old.id)
+                for decision in session.exec(
+                    select(Decision).where(Decision.entity_type == "package", Decision.entity_id == old.id, Decision.status == "pending")
+                ).all():
+                    cancel_decision(session, decision.id, reason=f"replaced by package #{number}")  # type: ignore[arg-type]
 
-    package = ApplicationPackage(
-        application_id=app.id,  # type: ignore[arg-type]
-        cv_version_id=cv.id,
-        cv_sha256=cv_sha,
-        # A rendered letter (`ajs cv letter`) keeps its own path, so `lock_application_documents`
-        # locks exactly that letter once it is sent; the sealed copy is meta["letter_file"].
-        letter_path=(str(letter_src) if rendered is not None else str(target_dir / letter_name)) if letter_name else None,
-        letter_sha256=letter_sha,
-        answers={"items": items, "package": meta},
-        answers_sha256=answers_sha,
-        target_url=url,
-        package_hash=package_hash,
-    )
-    session.add(package)
-    session.flush()
-    link = approval_url(paths, package.id)  # type: ignore[arg-type]
-    company = session.get(Company, offer.company_id) if offer.company_id else None
-    who = f"{offer.title} at {company.name}" if company else offer.title
-    decision = add_decision(
-        session,
-        question=f"Approve application package #{number} in the dashboard: {link}",
-        context=f"{who}. CV, {'letter, ' if letter_name else ''}{len(items)} form answer(s), form: {url}. "
-        "Only you can approve it; any change needs a new approval.",
-        options=["I approved it in the dashboard", "Change something first", "Do not apply"],
-        entity_type="package",
-        entity_id=package.id,
-    )
-    add_event(
-        session,
-        app,
-        type="note",
-        summary=f"Package #{number} prepared ({short_hash(package_hash)}): waiting for your approval in the dashboard"
-        + (f"; replaces package(s) {', '.join(map(str, superseded))}" if superseded else ""),
-        actor=actor,
-    )
-    if app.cv_version_id != cv.id:
-        app.cv_version_id = cv.id
-        session.add(app)
-    session.flush()
+        package = ApplicationPackage(
+            application_id=app.id,  # type: ignore[arg-type]
+            cv_version_id=cv.id,
+            cv_sha256=cv_sha,
+            # A rendered letter (`ajs cv letter`) keeps its own path, so `lock_application_documents`
+            # locks exactly that letter once it is sent; the sealed copy is meta["letter_file"].
+            letter_path=(str(letter_src) if rendered is not None else str(target_dir / letter_name)) if letter_name else None,
+            letter_sha256=letter_sha,
+            answers={"items": items, "package": meta},
+            answers_sha256=answers_sha,
+            target_url=url,
+            package_hash=package_hash,
+        )
+        session.add(package)
+        session.flush()
+        link = approval_url(paths, package.id)  # type: ignore[arg-type]
+        company = session.get(Company, offer.company_id) if offer.company_id else None
+        who = f"{offer.title} at {company.name}" if company else offer.title
+        decision = add_decision(
+            session,
+            question=f"Approve application package #{number} in the dashboard: {link}",
+            context=f"{who}. CV, {'letter, ' if letter_name else ''}{len(items)} form answer(s), form: {url}. "
+            "Only you can approve it; any change needs a new approval.",
+            options=["I approved it in the dashboard", "Change something first", "Do not apply"],
+            entity_type="package",
+            entity_id=package.id,
+        )
+        add_event(
+            session,
+            app,
+            type="note",
+            summary=f"Package #{number} prepared ({short_hash(package_hash)}): waiting for your approval in the dashboard"
+            + (f"; replaces package(s) {', '.join(map(str, superseded))}" if superseded else ""),
+            actor=actor,
+        )
+        if app.cv_version_id != cv.id:
+            app.cv_version_id = cv.id
+            session.add(app)
+        session.flush()
+    except BaseException:
+        # Nothing half-made stays behind: the database rolls back, so the folder goes too.
+        _remove_package_dir(target_dir)
+        raise
     return PrepareResult(package, False, warnings, link, decision.id)

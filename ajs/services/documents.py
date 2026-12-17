@@ -376,6 +376,100 @@ def _audit_record(report: AuditReport, master: MasterCV, source: str | None) -> 
     return {**report.to_dict(), "audited_file": source, "master_sha256": master.sha256, "audited_at": now_utc().isoformat()}
 
 
+def _flag_key(finding: dict[str, Any]) -> str:
+    return "|".join(str(finding.get(k) or "") for k in ("code", "message", "sentence"))
+
+
+def _carry_acceptance(record: dict[str, Any], previous: dict[str, Any] | None) -> dict[str, Any]:
+    """Keep the user's earlier acceptance when a new audit finds only the flags they accepted.
+
+    Only claim errors can be accepted; an unconfirmed fact is settled with `ajs cv confirm`.
+    """
+    accepted = (previous or {}).get("accepted")
+    if record.get("status") != "flagged" or not accepted:
+        return record
+    flags = [f for f in record.get("findings") or [] if f.get("severity") in (ERROR, NEEDS_CONFIRMATION)]
+    if any(f.get("severity") != ERROR for f in flags):
+        return record
+    if {_flag_key(f) for f in flags} <= set(accepted.get("keys") or []):
+        return {**record, "status": "accepted_by_user", "accepted": accepted}
+    return record
+
+
+def accept_audit_flags(
+    session: Session,
+    paths: DataPaths,
+    *,
+    reason: str,
+    version_id: int | None = None,
+    application_id: int | None = None,
+    number: int | None = None,
+    today: _dt.date | None = None,
+) -> dict[str, Any]:
+    """Record that the user read the claim-audit errors of a CV version or letter and accepts them.
+
+    Use only after the user said yes in this conversation (or the dashboard). The reason and the
+    accepted findings are stored with the audit, and an answered decision keeps the history. Any
+    new or changed claim makes the document "flagged" again.
+    """
+    reason = (reason or "").strip()
+    if not reason:
+        raise ServiceError("Give the reason the user gave for accepting the flags (--reason).")
+    if (version_id is None) == (application_id is None):
+        raise ServiceError("Give exactly one of: a CV version, or --letter APP")
+    if version_id is not None:
+        result = audit_version(session, paths, version_id, today=today)
+        what, entity_type, entity_id = f"CV version #{version_id}", "cv_version", version_id
+    else:
+        result = audit_letter(session, paths, application_id, number, today=today)  # type: ignore[arg-type]
+        what = f"cover letter #{result['letter'].get('number')} of application {application_id}"
+        entity_type, entity_id = "application", application_id
+    if not result["stored"]:
+        raise PolicyBlocked(f"{what} is locked (it was sent); its audit cannot change. Make a new version instead.")
+    record = result["audit"]
+    if record["status"] != "flagged":
+        return {"accepted": False, "status": record["status"], "audit": record, "decision_id": None}
+    flags = [f for f in record.get("findings") or [] if f.get("severity") in (ERROR, NEEDS_CONFIRMATION)]
+    unconfirmed = [f for f in flags if f.get("severity") != ERROR]
+    if unconfirmed:
+        raise PolicyBlocked(
+            f"{what} uses facts that are not confirmed yet. Confirm them with the user (`ajs cv confirm ID…`) or "
+            "remove them; only claim errors the user has read can be accepted.",
+            details=[f.get("message", "") for f in unconfirmed][:10],
+        )
+    accepted = {"keys": sorted({_flag_key(f) for f in flags}), "reason": reason, "at": now_utc().isoformat(),
+                "count": len(flags)}
+    record = {**record, "status": "accepted_by_user", "accepted": accepted}
+    if version_id is not None:
+        version = result["version"]
+        version.audit_json = record
+        version.audit_status = "accepted_by_user"
+        session.add(version)
+        directory = cv_dir(paths, version.id)  # type: ignore[arg-type]
+        if directory.is_dir():
+            _write_json(directory / "audit.json", record)
+    else:
+        letter = result["letter"]
+        directory = Path(letter["dir"])
+        _write_json(directory / "audit.json", record)
+        meta = {k: v for k, v in letter.items() if k != "dir"}
+        meta["audit_status"] = "accepted_by_user"
+        _write_json(directory / "meta.json", meta)
+    from .decisions import resolve_decision
+
+    decision = add_decision(
+        session,
+        question=f"Accept the claim-audit flags of {what}?",
+        context="; ".join(f.get("message", "") for f in flags)[:1000],
+        options=["Accept them", "Change the wording"],
+        entity_type=entity_type,
+        entity_id=entity_id,
+    )
+    resolve_decision(session, decision.id, answer=f"Accept them: {reason}", via="chat")  # type: ignore[arg-type]
+    session.flush()
+    return {"accepted": True, "status": "accepted_by_user", "audit": record, "decision_id": decision.id}
+
+
 def render_version(
     session: Session,
     paths: DataPaths,
@@ -425,10 +519,10 @@ def render_version(
     else:
         version.ats_ok = None
     audit, source = _audit_cv(version, master, today)
-    record = _audit_record(audit, master, source)
+    record = _carry_acceptance(_audit_record(audit, master, source), version.audit_json)
     _write_json(out_dir / "audit.json", record)
     version.audit_json = record
-    version.audit_status = audit.status
+    version.audit_status = record["status"]
     session.add(version)
     session.flush()
     return {
@@ -446,11 +540,11 @@ def audit_version(session: Session, paths: DataPaths, version_id: int, *, today:
     version = get_version(session, version_id)
     master = load_master_cv(paths)
     report, source = _audit_cv(version, master, today)
-    record = _audit_record(report, master, source)
+    record = _carry_acceptance(_audit_record(report, master, source), version.audit_json)
     stored = version.locked_at is None
     if stored:
         version.audit_json = record
-        version.audit_status = report.status
+        version.audit_status = record["status"]
         session.add(version)
         directory = cv_dir(paths, version.id)  # type: ignore[arg-type]
         if directory.is_dir():
@@ -635,10 +729,10 @@ def attach_pdf(
     if resolved.page_budget and pages > resolved.page_budget:
         warnings.append(f"{pages} pages, budget {resolved.page_budget} (advisory: shorten the selection, never the font)")
     audit, audited = _audit_cv(version, master, today)
-    record = _audit_record(audit, master, audited)
+    record = _carry_acceptance(_audit_record(audit, master, audited), version.audit_json)
     _write_json(out_dir / "audit.json", record)
     version.audit_json = record
-    version.audit_status = audit.status
+    version.audit_status = record["status"]
     attach_record = {
         "source_name": source.name,
         "sha256": sha,
@@ -885,13 +979,18 @@ def audit_letter(
     if not source or not Path(source).is_file():
         raise ServiceError(f"The text of cover letter #{letter.get('number')} is missing from {letter['dir']}")
     report = _audit_letter_text(Path(source).read_text(encoding="utf-8"), master, _company_terms(session, offer), today, source)
-    record = _audit_record(report, master, source)
+    previous = None
+    try:
+        previous = json.loads((Path(letter["dir"]) / "audit.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        previous = None
+    record = _carry_acceptance(_audit_record(report, master, source), previous)
     stored = not letter.get("locked_at")
     if stored:
         directory = Path(letter["dir"])
         _write_json(directory / "audit.json", record)
         meta = {k: v for k, v in letter.items() if k != "dir"}
-        meta["audit_status"] = report.status
+        meta["audit_status"] = record["status"]
         _write_json(directory / "meta.json", meta)
     return {"letter": letter, "audit": record, "stored": stored}
 

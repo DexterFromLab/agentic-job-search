@@ -91,6 +91,10 @@ def register(subparsers: Any) -> None:
     aud.add_argument("--number", type=int, help="with --letter: letter number (default: newest)")
     aud.add_argument("--sent", action="store_true",
                      help="re-check every sent CV version and letter against the current master CV (nothing is stored)")
+    aud.add_argument("--accept", action="store_true",
+                     help="with VERSION or --letter: record that the user read the claim errors and accepts them "
+                          "(only after the user's yes; unconfirmed facts cannot be accepted, confirm them instead)")
+    aud.add_argument("--reason", help="with --accept: why the user accepts the flags, in their words")
     aud.set_defaults(func=run_audit)
 
     let = add_parser(actions, "letter", help="render a cover letter for an application from a Markdown body, then audit it")
@@ -366,6 +370,20 @@ def run_audit(args: argparse.Namespace) -> int:
     if len(chosen) != 1:
         fail("Give exactly one of: VERSION, --file PATH, --letter APP, --sent")
     paths = _paths()
+    if args.accept or args.reason:
+        if not args.accept or args.file or args.sent:
+            fail("--accept goes with VERSION or --letter APP, and needs --reason")
+        with session_scope() as session:
+            data = documents.accept_audit_flags(
+                session, paths, reason=args.reason or "", version_id=args.version,
+                application_id=args.letter, number=args.number,
+            )
+        if data["accepted"]:
+            text = f"Accepted {data['audit']['accepted']['count']} flag(s) on the user's behalf; reason recorded (decision #{data['decision_id']})."
+        else:
+            text = f"Nothing to accept: the audit is {data['status']}."
+        emit(args, {k: v for k, v in data.items() if k != "audit"} | {"audit_status": data["status"]}, lambda: text)
+        return 0
     if args.file:
         data = documents.audit_any_file(paths, args.file)
         emit(args, data, lambda: _audit_text(f"Audit of {data['file']}", data["audit"]))
