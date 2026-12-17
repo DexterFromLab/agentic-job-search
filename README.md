@@ -66,7 +66,7 @@ More detail: [docs/architecture.md](docs/architecture.md).
 
 - **[Claude Code](https://code.claude.com/docs/en/setup)**, signed in with a Claude plan or Anthropic API access (Claude Code is not free; see Anthropic's current plans). This project uses your Claude usage like any other Claude Code work; long searches and large evaluation batches use more.
 - **[uv](https://docs.astral.sh/uv/)**, the Python project tool. uv installs a suitable Python (3.11 or newer) for the project if you do not have one.
-- **[git](https://git-scm.com/downloads)**, to download the project.
+- **[git](https://git-scm.com/downloads)**, to download the project (or download it as a ZIP instead).
 - **`python3`** on your PATH (3.8 or newer) for the two Claude Code hooks, which run before the project environment exists. It is present on most Linux systems; on macOS it comes with the Xcode Command Line Tools. Without it the hooks cannot run, and the guard is inactive.
 - Optional:
   - **LaTeX** (`pdflatex`) for PDF CVs in the LaTeX layout. Without it, the browser module (if installed) turns the HTML CV into a PDF; otherwise you save the HTML CV as PDF from your browser and Claude attaches that file (`ajs cv attach-pdf`).
@@ -84,6 +84,8 @@ git clone https://github.com/DexterFromLab/agentic-job-search.git
 cd agentic-job-search
 claude
 ```
+
+Without git, you can also download the project as a ZIP from its GitHub page (**Code → Download ZIP**), unpack it, open a terminal in the unpacked folder and type `claude`.
 
 Claude Code asks whether you trust this folder; the project's hooks and permissions apply once you do. Then type
 

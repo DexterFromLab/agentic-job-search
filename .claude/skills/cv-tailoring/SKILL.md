@@ -28,7 +28,7 @@ Select, order and rephrase the candidate's confirmed facts so the CV speaks to o
 2. **Unusual offer?** If the fit is partial or the role is unusual, first show the user a two-column table "They require / You have" (from the posting and the master CV). The user fills the gaps in their own words. Only what they confirm goes into the master CV (with their yes), and only then into the variant.
 3. **Write the variant spec** in `<data home>/drafts/cv/<offer_id>-<label>.yaml`: the document language (the offer's language unless the user decided otherwise), a headline the candidate can defend that matches the offer's role family, the summary (a summary id, or that summary rephrased without new facts), the experience and project bullets that matter for this offer in a useful order, the relevant skills, and the sections to show. The spec format is described in `uv run ajs cv variant --help`.
 4. **Create the variant.** `uv run ajs cv variant --offer ID --spec FILE`. It refuses (exit 2) when the spec references unknown or unconfirmed facts, or when rephrasing adds a technology, number, date, title, employer, certificate or higher language level. Fix the spec by removing or rewording; never by adding a fact to the master CV that the user did not confirm.
-5. **Render and check.** `uv run ajs cv render VERSION` (engine `auto` uses LaTeX when available, otherwise HTML), then `uv run ajs cv ats-check VERSION` and `uv run ajs cv audit VERSION`. Over the page limit: shorten by selecting less, never by dropping a true caveat. ATS check failed: simplify (fewer columns, standard headings) or use `--engine html`. Audit flagged: read each flag; reword or remove; if a flag is a false alarm because the claim is a confirmed master fact, show it to the user and, with their yes, record the acceptance as `uv run ajs cv audit --help` describes.
+5. **Render and check.** `uv run ajs cv render VERSION` (engine `auto` uses LaTeX when available, then the browser module, otherwise HTML only; see "PDF without LaTeX" below), then `uv run ajs cv ats-check VERSION` and `uv run ajs cv audit VERSION`. Over the page limit: shorten by selecting less, never by dropping a true caveat. ATS check failed: simplify (fewer columns, standard headings) or use `--engine browser`. Audit flagged: read each flag; reword or remove; if a flag is a false alarm because the claim is a confirmed master fact, show it to the user and, with their yes, record the acceptance as `uv run ajs cv audit --help` describes.
 6. **Cover letter** (only when the offer asks for one or the user wants it): draft in `<data home>/drafts/letters/<offer_id>.md`, in the offer's language, from confirmed facts only, following `style.md`. Name the main gap honestly. Respect any length limit of the target form. Before packaging, check it against the master CV yourself or with `fact-checker`.
 7. **Show the user.** Full paths of the PDF or HTML and the letter, in two or three lines: what you emphasized, what you left out, which gap is named, page count, checks passed. The final wording is theirs: apply their edits (fix only typos in text they wrote themselves) and rebuild.
 8. **Hand over.** The approved CV version and letter go to `job-application` (`uv run ajs apply prepare`).
@@ -73,9 +73,19 @@ It changes nothing and returns JSON; save it to `<data home>/drafts/audits/<V>.f
 - The certified language level, never a higher one. Seniority titles only if the user held them.
 - The user approves the wording of anything sent in their name.
 
+## PDF without LaTeX
+
+Application forms need the CV as a PDF. Any one of three ways works:
+
+1. LaTeX is installed: `uv run ajs cv render VERSION` makes the PDF.
+2. The browser module is installed (installing it needs the user's yes: `uv sync --extra browser`, then `uv run playwright install chromium`): the same `uv run ajs cv render VERSION` prints the PDF with Chromium in the background. `--engine browser` forces it.
+3. Nothing installed: `render` makes `cv.html`. Give the user its full path. They open it in their browser, choose Print → Save as PDF, and in More settings (Safari: Show Details) untick "Headers and footers". Then register their file: `uv run ajs cv attach-pdf VERSION FILE`. It checks that the file is this CV, then runs the ATS check and the claim audit. Exit 1: another file, a scan, or a header/footer still printed; ask them to print again. Exit 2: the version was sent, is locked or is in a sealed package; make a new version.
+
+Mention the options once, recommend the simplest for this user, and do not push installs.
+
 ## If something is missing
 
-- No LaTeX: `uv run ajs cv render VERSION --engine html`; mention it once.
+- No LaTeX: see "PDF without LaTeX" above.
 - No evaluation for the offer: read the offer yourself and pick the summary that fits; consider grading it first (`job-evaluation`).
 - Important facts unconfirmed: ask the user about those specific facts now, in one short message; record each yes with `uv run ajs cv confirm ID… --evidence "…"`.
 - Render or check commands fail with an error you cannot fix by changing the spec: report the exact error to the user in plain words and stop; do not edit generated files by hand.

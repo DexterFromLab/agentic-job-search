@@ -101,11 +101,12 @@ See [approval-gate.md](approval-gate.md).
 
 ## PDF and LaTeX
 
-`uv run ajs cv render VERSION --engine auto|latex|html`:
+Application forms need the CV as a PDF. `uv run ajs cv render VERSION --engine auto|latex|browser|html`:
 
-- `auto` (default): PDF via `pdflatex` when it is installed, otherwise HTML;
+- `auto` (default): PDF via `pdflatex` when it is installed, else via the browser module (headless Chromium) when it is installed, else HTML only;
 - `latex`: PDF via the LaTeX template; fails with a clear message without `pdflatex`;
-- `html`: HTML only; open `cv.html` and print it to PDF from your browser.
+- `browser`: PDF printed from the HTML layout by headless Chromium. JavaScript is off, the browser is offline, and only the local HTML file may load;
+- `html`: HTML only. Open `cv.html` in your browser, choose Print → Save as PDF and untick "Headers and footers" (in More settings; in Safari, Show Details). Claude then registers the file with `uv run ajs cv attach-pdf VERSION FILE`, which checks that it is this CV (not another file or a scan, and without a printed header or footer that would show your local file path), then runs the ATS check and the claim audit.
 
 Plain text (`cv.txt`) is always produced as well. The ATS check extracts the text layer of the PDF the way an applicant tracking system would, so it needs a PDF; the claim audit checks the document text against your confirmed facts. LaTeX runs without shell escape, in a temporary folder, with a timeout. See [platforms.md](platforms.md#latex-optional-every-platform) for installation.
 

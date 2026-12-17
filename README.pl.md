@@ -62,7 +62,7 @@ flowchart LR
 
 - **[Claude Code](https://code.claude.com/docs/en/setup)** zalogowany w ramach planu Claude albo dostępu do API Anthropic (Claude Code nie jest darmowy; aktualne plany są na stronie Anthropic). Projekt zużywa Twój limit Claude jak każda praca w Claude Code; długie wyszukiwania i duże paczki ocen zużywają więcej.
 - **[uv](https://docs.astral.sh/uv/getting-started/installation/)**: narzędzie do projektów w Pythonie. Jeśli nie masz odpowiedniego Pythona (3.11 lub nowszy), uv sam go zainstaluje.
-- **[git](https://git-scm.com/downloads)**, żeby pobrać projekt.
+- **[git](https://git-scm.com/downloads)**, żeby pobrać projekt (albo pobierz go jako ZIP).
 - **`python3`** w PATH (3.8 lub nowszy) dla dwóch hooków Claude Code. Jest w większości dystrybucji Linuksa; na macOS instalują go Xcode Command Line Tools. Bez niego hooki nie działają, a strażnik jest nieaktywny.
 - Opcjonalnie: **LaTeX** (`pdflatex`) dla CV w PDF w układzie LaTeX (bez niego PDF powstaje przez moduł przeglądarki albo zapisujesz CV w HTML jako PDF w przeglądarce), **moduł przeglądarki** (Playwright i Chromium) do wypełniania formularzy, **konektor poczty** w Claude Code (np. Gmail) do czytania maili rekrutacyjnych (bez niego: wklejasz maile).
 
@@ -77,6 +77,8 @@ git clone https://github.com/DexterFromLab/agentic-job-search.git
 cd agentic-job-search
 claude
 ```
+
+Bez gita możesz też pobrać projekt jako ZIP ze strony na GitHubie (**Code → Download ZIP**), rozpakować go, otworzyć terminal w rozpakowanym folderze i wpisać `claude`.
 
 Claude Code zapyta, czy ufasz temu folderowi; hooki i uprawnienia projektu zaczynają działać po potwierdzeniu. Potem napisz
 
