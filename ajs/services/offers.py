@@ -3,8 +3,9 @@
 Deduplication on add (an existing id is returned with ``duplicate=True``, nothing is
 inserted), checked in this order:
 
-1. normalized URL (scheme/host lower-cased, tracking parameters, fragment and
-   trailing slash removed),
+1. normalized URL (scheme/host lower-cased, tracking parameters, plain ``#anchor``
+   fragments and trailing slash removed; route fragments such as ``#/job/123`` or
+   ``#!/job/123`` are kept, because hash-routed career sites put the job id there),
 2. the same ``external_id`` from the same ``source`` (ATS job id),
 3. fingerprint = normalized ``company|title|location``. Offers without a named
    company or agency get no fingerprint: confidential clients are different companies.
@@ -28,6 +29,7 @@ from ..models import Company, Offer
 from .common import (
     check_choice,
     check_timezone,
+    clean_text_fields,
     coerce_datetime,
     get_or_404,
     normalize_currency,
@@ -92,7 +94,18 @@ def normalize_url(url: str | None) -> str | None:
         if not key.lower().startswith("utm_") and key.lower() not in TRACKING_PARAMS
     ]
     path = parts.path.rstrip("/")
-    return urlunsplit((scheme, netloc, path, urlencode(sorted(query)), ""))
+    fragment = _route_fragment(parts.fragment)
+    if fragment and not path:
+        path = "/"
+    return urlunsplit((scheme, netloc, path, urlencode(sorted(query)), fragment))
+
+
+def _route_fragment(fragment: str) -> str:
+    """Keep a fragment that is a client-side route (``#/job/123``, ``#!/job/123``); drop plain anchors."""
+    if not (fragment.startswith("/") or fragment.startswith("!/")):
+        return ""
+    route = fragment.rstrip("/")
+    return "" if route in ("", "!") else route  # "#/" alone is the site root
 
 
 def normalize_title(title: str | None) -> str:
@@ -139,6 +152,7 @@ def clean_offer_data(
     # Keys starting with "_" are annotations (e.g. test metadata in example files) and are ignored.
     cleaned = {k: v for k, v in data.items() if not str(k).startswith("_")}
     reject_unknown(cleaned, OFFER_FIELDS | INPUT_EXTRA, "offer")
+    clean_text_fields(cleaned, Offer, "offer")
     tags = cleaned.pop("tags", None)
     if tags is not None and not isinstance(tags, list):
         raise ServiceError("offer: tags must be a list of names")

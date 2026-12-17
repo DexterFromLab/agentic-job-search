@@ -110,8 +110,11 @@ def main(argv: list[str] | None = None) -> int:
         target = getattr(args, "_parser", parser)
         target.print_help()
         return 0 if args.command is None else EXIT_USER_ERROR
+    from ..services.profile import strict_reads
+
     try:
-        return int(func(args) or 0)
+        with strict_reads():  # a broken profile.yaml stops the command with one clear message
+            return int(func(args) or 0)
     except CliError as exc:
         return _report(args, exc.message, exc.code, exc.details)
     except ServiceError as exc:
@@ -120,4 +123,19 @@ def main(argv: list[str] | None = None) -> int:
         return _report(args, str(exc), EXIT_USER_ERROR)
     except KeyboardInterrupt:
         return 130
+    except Exception as exc:  # noqa: BLE001 - last resort: a short message (and the JSON envelope), never a traceback
+        return _report(args, *_unexpected(exc))
+
+
+def _unexpected(exc: Exception) -> tuple[str, int, list[str]]:
+    """Message for an error no service anticipated. The traceback is printed only with AJS_DEBUG=1."""
+    import traceback
+
+    if os.environ.get("AJS_DEBUG") == "1":
+        traceback.print_exception(exc, file=sys.stderr)
+        hint = []
+    else:
+        hint = ["Run the command again with AJS_DEBUG=1 to see the technical details."]
+    text = " ".join(str(exc).split())[:300] or "(no message)"
+    return f"unexpected {type(exc).__name__}: {text}", EXIT_USER_ERROR, hint
 

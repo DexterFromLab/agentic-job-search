@@ -29,7 +29,8 @@ def application_facts(
 ) -> dict[str, Any]:
     reached = {app.status} | {e.to_status for e in events if e.to_status}
     applied_at = to_aware(app.applied_at) if app.applied_at else None
-    sent = applied_at is not None
+    # A draft was never sent, even if applied_at survived a move back to draft (unconfirmed submission).
+    sent = applied_at is not None and app.status != "draft"
     response_times = [to_aware(e.at) for e in events if e.to_status in RESPONSE_STATUSES or e.type == "email_in"]
     if interviews:
         response_times.append(min(to_aware(i.created_at) for i in interviews))
@@ -43,6 +44,10 @@ def application_facts(
         stage = max(stage, STAGE_RANK["applied"])
     if responded:
         stage = max(stage, STAGE_RANK["responded"])
+    if sent and interviews:
+        # An interview means the application got at least to screening, even when the status
+        # was never moved (the same rule as `ajs report`, so both funnels agree).
+        stage = max(stage, STAGE_RANK["screening"])
     implicit_ghost = (
         sent
         and not responded

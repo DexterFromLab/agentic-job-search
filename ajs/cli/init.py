@@ -29,8 +29,7 @@ def register(subparsers: Any) -> None:
 def run(args: argparse.Namespace) -> int:
     from .. import paths as paths_module
     from ..config import MASTER_CV_SKELETON, UnsafeDataHome, data_paths, home_source, validate_home
-    from ..db import current_revision, run_migrations
-    from ..config import db_url
+    from ..db import current_revision, upgrade_database
     from ..services.profile import write_skeleton
 
     notes: list[str] = []
@@ -78,8 +77,14 @@ def run(args: argparse.Namespace) -> int:
         pass
 
     db_existed = paths.db_file.is_file()
-    before = current_revision(paths.db_file)
-    run_migrations(db_url(paths))
+    # An existing database is backed up before an upgrade; one from a newer version is refused.
+    upgrade = upgrade_database(paths) if db_existed else None
+    if upgrade is None:
+        from ..config import db_url
+        from ..db import run_migrations
+
+        run_migrations(db_url(paths))
+    before = upgrade["before"] if upgrade else None
     after = current_revision(paths.db_file)
     (kept if db_existed else created).append(str(paths.db_file))
 
@@ -104,6 +109,7 @@ def run(args: argparse.Namespace) -> int:
         "kept": kept,
         "db_revision_before": before,
         "db_revision": after,
+        "db_backup": upgrade["backup"] if upgrade else None,
         "notes": notes,
         "next": "Ask Claude: 'help me set up my job search' (profile and master CV).",
     }

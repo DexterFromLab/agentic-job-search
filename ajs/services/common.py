@@ -61,6 +61,32 @@ def reject_unknown(data: dict[str, Any], allowed: Iterable[str], what: str) -> N
         raise ServiceError(f"{what}: unknown field(s): {', '.join(unknown)}")
 
 
+def text_columns(model: type[SQLModel]) -> set[str]:
+    """Names of the model's plain text columns (strings; not dates, numbers, booleans or JSON)."""
+    from sqlalchemy import types as sa_types
+
+    names = set()
+    for column in model.__table__.columns:  # type: ignore[attr-defined]
+        col_type = column.type
+        base = col_type.impl_instance if isinstance(col_type, sa_types.TypeDecorator) else col_type
+        if isinstance(base, sa_types.String) and not isinstance(base, sa_types.Enum):
+            names.add(column.name)
+    return names
+
+
+def clean_text_fields(data: dict[str, Any], model: type[SQLModel], what: str) -> None:
+    """Text columns take text: a number becomes its text form, a true/false value is refused.
+
+    (YAML-style coercion once stored ``country: NO`` as ``0``.)
+    """
+    for key in text_columns(model) & set(data):
+        value = data[key]
+        if isinstance(value, bool):
+            raise ServiceError(f"{what}: {key} must be text, not true/false (quote the value)")
+        if isinstance(value, (int, float)):
+            data[key] = str(value)
+
+
 def get_or_404(session: Session, model: type[SQLModel], item_id: Any, what: str) -> Any:
     obj = session.get(model, item_id) if item_id is not None else None
     if obj is None:

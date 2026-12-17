@@ -223,7 +223,11 @@ def _load_showcase(session: Any, paths: Any, profile: dict[str, Any], *, engine:
     evaluations = 0
     for row in data.get("evaluations") or []:
         fields = {k: v for k, v in row.items() if k != "offer"}
-        add_evaluation(session, {**fields, "offer_id": offer_id(row["offer"]), "evaluator": "job-evaluator"})
+        add_evaluation(
+            session,
+            {**fields, "offer_id": offer_id(row["offer"]), "evaluator": "job-evaluator"},
+            exclusions=profile.get("exclusions") or [],
+        )
         evaluations += 1
 
     version_id = None

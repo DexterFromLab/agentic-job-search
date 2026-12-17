@@ -5,7 +5,19 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from ._common import add_parser, emit, fail, get_paths, group, load_profile_for, parse_list, read_json_input, session_scope, table
+from ._common import (
+    add_parser,
+    emit,
+    fail,
+    get_paths,
+    group,
+    load_profile_for,
+    parse_list,
+    parse_sets,
+    read_json_input,
+    session_scope,
+    table,
+)
 
 
 def register(subparsers: Any) -> None:
@@ -126,32 +138,10 @@ def run_show(args: argparse.Namespace) -> int:
     return 0
 
 
-# Free-text fields keep the value exactly as typed (no YAML: "yes" stays "yes", "1.0" stays "1.0").
-TEXT_KEYS = {
-    "title", "description", "requirements", "responsibilities", "tech_stack", "location", "notes", "user_exception",
-    "work_hours_note", "url", "external_id", "category", "name", "industry", "group_name", "website", "careers_url",
-}
-
-
 def _parse_sets(pairs: list[str]) -> dict[str, Any]:
-    import yaml
+    from ..models import Offer
 
-    data: dict[str, Any] = {}
-    for pair in pairs:
-        if "=" not in pair:
-            fail(f"--set expects KEY=VALUE, got '{pair}'")
-        key, raw = pair.split("=", 1)
-        if key.strip() in TEXT_KEYS:
-            data[key.strip()] = raw.strip() or None
-            continue
-        try:
-            value = yaml.safe_load(raw) if raw.strip() else None
-        except yaml.YAMLError:
-            value = raw
-        if isinstance(value, (dict,)):
-            value = raw
-        data[key.strip()] = value
-    return data
+    return parse_sets(pairs, Offer)
 
 
 def run_update(args: argparse.Namespace) -> int:

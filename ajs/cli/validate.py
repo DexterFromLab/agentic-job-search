@@ -21,6 +21,10 @@ def register(subparsers: Any) -> None:
         parser.add_argument("file", help="JSON file, - = standard input")
         if name == "evaluations":
             parser.add_argument("--batch", help="exported batch file, to check coverage")
+            parser.add_argument(
+                "--allow-partial", action="store_true",
+                help="report requested offers without an evaluation as a warning instead of an error",
+            )
         parser.set_defaults(func=run, kind=name)
 
 
@@ -58,16 +62,21 @@ def run(args: argparse.Namespace) -> int:
         if args.kind == "evaluations":
             from pathlib import Path
 
-            from ..services.evaluations import parse_import_document, requested_ids_from_batch, validate_rows
+            from ..services.evaluations import find_batch_file, parse_import_document, requested_ids_from_batch, validate_rows
 
             try:
                 rows, batch_id, requested = parse_import_document(document)
-                if args.batch:
-                    requested = requested_ids_from_batch(Path(args.batch).expanduser())
-                _, report = validate_rows(session, rows, requested=requested)
+                # Same coverage check as `ajs eval import`: the batch is found next to the result by batch_id.
+                batch_file = Path(args.batch).expanduser() if args.batch else (
+                    find_batch_file(Path(args.file).expanduser(), batch_id) if args.file != "-" else None
+                )
+                if batch_file is not None:
+                    requested = requested_ids_from_batch(batch_file)
+                info["batch_file"] = str(batch_file) if batch_file else None
+                _, report = validate_rows(session, rows, requested=requested, allow_partial=args.allow_partial)
                 errors += report.errors
                 warnings += report.warnings
-                info = {"rows": len(rows), "batch_id": batch_id, "missing_offer_ids": report.missing}
+                info.update({"rows": len(rows), "batch_id": batch_id, "missing_offer_ids": report.missing})
             except ServiceError as exc:
                 errors.append(exc.message)
         else:

@@ -8,6 +8,8 @@ from ajs.services.errors import ServiceError
 from ajs.services.evaluations import import_evaluations, latest_evaluation
 from ajs.services.offers import add_offer
 
+ON_CALL_BLOCKER = 'exclusion \'on-call duty\': "You will join the 24/7 on-call rotation"'
+
 
 @pytest.fixture
 def offers(session, profile):
@@ -20,12 +22,12 @@ def offers(session, profile):
 
 def test_import_valid_rows(session, offers):
     rows = [{"offer_id": offers[0], "grade": "a", "score": 88, "reasons": "Strong ROS match", "hard_blockers": []},
-            {"offer_id": offers[1], "grade": "X", "reasons": "On-call duty", "hard_blockers": ["on-call duty"]}]
+            {"offer_id": offers[1], "grade": "X", "reasons": "On-call duty", "hard_blockers": [ON_CALL_BLOCKER]}]
     report = import_evaluations(session, rows, requested=offers[:2])
     session.commit()
     assert report.ok and len(report.stored) == 2 and report.missing == []
     assert latest_evaluation(session, offers[0]).grade == "A"
-    assert latest_evaluation(session, offers[1]).hard_blockers == ["on-call duty"]
+    assert latest_evaluation(session, offers[1]).hard_blockers == [ON_CALL_BLOCKER]
 
 
 @pytest.mark.parametrize(
@@ -39,6 +41,11 @@ def test_import_valid_rows(session, offers):
         ([{"offer_id": 1, "grade": "A", "reasons": "x", "score": 140}], "score"),
         ([{"offer_id": 1, "grade": "A", "reasons": "x", "verdict": "yes"}], "verdict"),
         ([{"offer_id": 1, "grade": "A", "reasons": "x"}, {"offer_id": 1, "grade": "B", "reasons": "y"}], "twice"),
+        # Evaluator results: A/B/C need reasons, every blocker quotes the posting.
+        ([{"offer_id": 1, "grade": "A"}], "grade A needs reasons"),
+        ([{"offer_id": 1, "grade": "B", "reasons": "  "}], "grade B needs reasons"),
+        ([{"offer_id": 1, "grade": "X", "hard_blockers": ["on-call duty"]}], "without a quote"),
+        ([{"offer_id": 1, "grade": "X", "reasons": "r", "hard_blockers": [ON_CALL_BLOCKER, "remote: onsite"]}], "without a quote"),
     ],
 )
 def test_import_rejects_invalid_rows_and_stores_nothing(session, offers, rows, fragment):
@@ -52,9 +59,10 @@ def test_import_rejects_invalid_rows_and_stores_nothing(session, offers, rows, f
 def test_coverage_against_requested_batch(session, offers):
     rows = [{"offer_id": offers[0], "grade": "B", "reasons": "ok"}]
     report = import_evaluations(session, rows, requested=offers[:3])
-    assert report.ok and report.missing == offers[1:3] and report.warnings
-    strict = import_evaluations(session, rows, requested=offers[:3], strict=True)
-    assert not strict.ok
+    assert not report.ok and report.missing == offers[1:3] and report.stored == []
+    assert any("have no evaluation" in e and "--allow-partial" in e for e in report.errors)
+    partial = import_evaluations(session, rows, requested=offers[:3], allow_partial=True)
+    assert partial.ok and partial.missing == offers[1:3] and partial.warnings and len(partial.stored) == 1
     unexpected = import_evaluations(session, [{"offer_id": offers[3], "grade": "C", "reasons": "x"}], requested=offers[:1])
     assert not unexpected.ok and any("not in the requested batch" in e for e in unexpected.errors)
 
@@ -85,13 +93,16 @@ def test_export_import_round_trip_cli(home, cli, tmp_path):
     ]}
     result_file = out / f"{batch['batch_id']}.result.json"
     result_file.write_text(json.dumps(result))
-    assert cli("validate", "evaluations", str(result_file), "--json").json()["ok"] is True
-    imported = cli("eval", "import", str(result_file), "--json")
+    validated = cli("validate", "evaluations", str(result_file), "--json").json()
+    assert validated["ok"] is False and validated["missing_offer_ids"] == [batch["requested_ids"][2]]
+    assert cli("validate", "evaluations", str(result_file), "--allow-partial", "--json").json()["ok"] is True
+    refused_partial = cli("eval", "import", str(result_file), "--json")
+    assert refused_partial.code == 1 and refused_partial.json()["stored_evaluation_ids"] == []
+    imported = cli("eval", "import", str(result_file), "--allow-partial", "--json")
     assert imported.code == 0, imported.err
     data = imported.json()
     assert data["requested"] == 3 and data["missing_offer_ids"] == [batch["requested_ids"][2]]
-    assert cli("eval", "import", str(result_file), "--strict").code == 1
-    again = cli("eval", "import", str(result_file), "--json").json()
+    again = cli("eval", "import", str(result_file), "--allow-partial", "--json").json()
     assert again["stored_evaluation_ids"] == []  # identical rows are not stored twice
     assert [r["grade"] for r in cli("eval", "list", "--grade", "A", "--json").json()] == ["A"]
 
@@ -101,7 +112,7 @@ def test_export_import_round_trip_cli(home, cli, tmp_path):
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps([{"offer_id": 999, "grade": "Q", "reasons": ""}]))
     refused = cli("eval", "import", str(bad))
-    assert refused.code == 1 and "Nothing stored" in refused.out
+    assert refused.code == 1 and "Nothing stored" in refused.err
     assert cli("validate", "evaluations", str(bad), "--json").json()["ok"] is False
 
 

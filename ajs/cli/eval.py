@@ -23,12 +23,21 @@ def register(subparsers: Any) -> None:
     export.add_argument("--out", help="output folder (default: <data home>/drafts/evaluations/<YYYY-MM-DD>)")
     export.add_argument("--limit", type=int, help="at most this many offers")
     export.add_argument("--include-evaluated", action="store_true", help="also offers that already have an evaluation")
+    export.add_argument(
+        "--stale", action="store_true",
+        help="only offers whose current evaluation was made with other profile exclusions than now "
+        "(the ones `ajs plan build` lists as needing re-evaluation)",
+    )
     export.set_defaults(func=run_export)
 
     imp = add_parser(actions, "import", help="validate and store an evaluator result file (all or nothing)")
     imp.add_argument("file", help="result JSON (list, or {batch_id, evaluations}); - = standard input")
     imp.add_argument("--batch", help="the exported batch file (found automatically next to the result by batch_id)")
-    imp.add_argument("--strict", action="store_true", help="fail when a requested offer has no evaluation")
+    imp.add_argument(
+        "--allow-partial", action="store_true",
+        help="store the rows even when some requested offers of the batch have no evaluation (default: refuse)",
+    )
+    imp.add_argument("--strict", action="store_true", help=argparse.SUPPRESS)  # now the default; kept for old scripts
     imp.add_argument("--evaluator", help="who evaluated (e.g. job-evaluator)")
     imp.set_defaults(func=run_import)
 
@@ -75,11 +84,14 @@ def run_export(args: argparse.Namespace) -> int:
             statuses=parse_list(args.status) or ["new"],
             batch_size=args.batch_size,
             include_evaluated=args.include_evaluated,
+            only_stale=args.stale,
             limit=args.limit,
         )
 
     def text() -> str:
         if not result["batches"]:
+            if args.stale:
+                return "Nothing to re-evaluate: every evaluation in that status was made with the current exclusions."
             return "Nothing to evaluate: no offers without an evaluation in that status."
         lines = [f"{result['offers']} offer(s) in {len(result['batches'])} batch file(s) in {result['out_dir']}:"]
         lines += [f"  {b['file']} ({len(b['offer_ids'])} offers)" for b in result["batches"]]
@@ -91,11 +103,20 @@ def run_export(args: argparse.Namespace) -> int:
 
 
 def run_import(args: argparse.Namespace) -> int:
-    from ..services.evaluations import find_batch_file, import_evaluations, parse_import_document, requested_ids_from_batch
+    import sys
+
+    from ..services.evaluations import (
+        exclusions_from_batch,
+        find_batch_file,
+        import_evaluations,
+        parse_import_document,
+        requested_ids_from_batch,
+    )
 
     document = read_json_input(args.file)
     requested = None
     batch_file = None
+    exclusions = None
     if args.batch:
         batch_file = Path(args.batch).expanduser()
     elif args.file != "-":
@@ -103,11 +124,19 @@ def run_import(args: argparse.Namespace) -> int:
         batch_file = find_batch_file(Path(args.file).expanduser(), batch_id)
     if batch_file is not None:
         requested = requested_ids_from_batch(batch_file)
+        exclusions = exclusions_from_batch(batch_file)  # what the evaluator saw
+    if exclusions is None:
+        exclusions = load_profile_for(get_paths()).get("exclusions") or []
     with session_scope() as session:
-        report = import_evaluations(session, document, requested=requested, evaluator=args.evaluator, strict=args.strict)
+        report = import_evaluations(
+            session, document, requested=requested, evaluator=args.evaluator, allow_partial=args.allow_partial,
+            exclusions=exclusions,
+        )
         if not report.ok:
             session.rollback()
     data = {**report.as_dict(), "batch_file": str(batch_file) if batch_file else None}
+    if not report.ok:
+        data["exit_code"] = 1
 
     def text() -> str:
         if not report.ok:
@@ -117,7 +146,7 @@ def run_import(args: argparse.Namespace) -> int:
         return "\n".join(lines)
 
     if not report.ok and not args.json:
-        print(text())
+        print(text(), file=sys.stderr)
         return 1
     emit(args, data, text)
     return 0 if report.ok else 1
@@ -138,8 +167,11 @@ def run_add(args: argparse.Namespace) -> int:
         "cv_track": args.cv_track,
         "evaluator": args.evaluator,
     }
+    exclusions = load_profile_for(get_paths()).get("exclusions") or []
     with session_scope() as session:
-        evaluation = to_dict(add_evaluation(session, {k: v for k, v in data.items() if v is not None}))
+        evaluation = to_dict(
+            add_evaluation(session, {k: v for k, v in data.items() if v is not None}, exclusions=exclusions)
+        )
     emit(args, evaluation, f"Evaluation stored for offer {args.offer}: grade {evaluation['grade']}.")  # type: ignore[index]
     return 0
 

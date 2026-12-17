@@ -6,8 +6,10 @@ The latest evaluation of an offer is its current one; history is kept.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -20,6 +22,8 @@ from ..models import Company, Evaluation, Offer
 from ..timeutil import now_local
 from .common import get_or_404
 from .errors import ServiceError
+from .salary import salary_period_state
+from .text import fold
 
 GRADES = tuple(LABELS["grade"])
 RUBRIC_VERSION = "1"
@@ -30,6 +34,18 @@ EVALUATION_FIELDS = {
 # Accepted aliases in evaluator output.
 ALIASES = {"id": "offer_id", "offer": "offer_id"}
 TEXT_EXCERPT = 6000
+# A hard blocker quotes the posting: `<rule>: "<verbatim quote>"` (straight or typographic quotes).
+BLOCKER_QUOTE = re.compile(r"[\"“”„«»]([^\"“”„«»]*\w[^\"“”„«»]*)[\"“”„«»]")
+
+
+def exclusions_fingerprint(exclusions: Iterable[Any] | None) -> str:
+    """sha256 of the exclusions an evaluation was made with (order, case and accents ignored)."""
+    items = sorted({fold(str(x)) for x in exclusions or [] if isinstance(x, str) and fold(x)})
+    return hashlib.sha256(json.dumps(items, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def blocker_has_quote(blocker: str) -> bool:
+    return BLOCKER_QUOTE.search(blocker) is not None
 
 
 def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
@@ -39,8 +55,13 @@ def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
-def check_row(row: Any, index: int) -> tuple[dict[str, Any] | None, list[str]]:
-    """Structural validation of one evaluation (no database access)."""
+def check_row(row: Any, index: int, *, strict: bool = False) -> tuple[dict[str, Any] | None, list[str]]:
+    """Structural validation of one evaluation (no database access).
+
+    ``strict`` (evaluator results: `ajs eval import`, `ajs validate evaluations`): grades
+    A, B and C need reasons, and every hard blocker must quote the posting
+    (`<rule>: "<quote>"`).
+    """
     where = f"evaluation #{index + 1}"
     if not isinstance(row, dict):
         return None, [f"{where}: expected a JSON object"]
@@ -78,8 +99,17 @@ def check_row(row: Any, index: int) -> tuple[dict[str, Any] | None, list[str]]:
             data[text_field] = "\n".join(f"- {v}" for v in value)
         elif value is not None and not isinstance(value, str):
             errors.append(f"{where}: {text_field} must be text")
-    if data.get("grade") == "X" and not data["hard_blockers"] and not data.get("reasons"):
+    if data.get("grade") == "X" and not data["hard_blockers"] and not (data.get("reasons") or "").strip():
         errors.append(f"{where} (offer {offer_id}): grade X needs reasons or hard_blockers")
+    if strict:
+        if data.get("grade") in ("A", "B", "C") and not (data.get("reasons") or "").strip():
+            errors.append(f"{where} (offer {offer_id}): grade {data['grade']} needs reasons (why this grade, citing the posting)")
+        for blocker in data["hard_blockers"] if isinstance(data["hard_blockers"], list) else []:
+            if isinstance(blocker, str) and not blocker_has_quote(blocker):
+                errors.append(
+                    f"{where} (offer {offer_id}): hard blocker without a quote from the posting: write it as "
+                    f'<rule>: "<verbatim quote>" (got: {blocker[:80]!r})'
+                )
     return data, errors
 
 
@@ -126,13 +156,19 @@ def parse_import_document(document: Any) -> tuple[list[Any], str | None, list[in
 
 
 def validate_rows(
-    session: Session | None, rows: list[Any], *, requested: list[int] | None = None
+    session: Session | None,
+    rows: list[Any],
+    *,
+    requested: list[int] | None = None,
+    allow_partial: bool = False,
 ) -> tuple[list[dict[str, Any]], ImportReport]:
+    """Check evaluator rows (strict rules). A requested offer without a row is an error
+    unless ``allow_partial`` (then a warning)."""
     report = ImportReport(rows=len(rows), requested=requested)
     cleaned: list[dict[str, Any]] = []
     seen: dict[int, int] = {}
     for index, row in enumerate(rows):
-        data, errors = check_row(row, index)
+        data, errors = check_row(row, index, strict=True)
         report.errors.extend(errors)
         if data is None or errors:
             continue
@@ -150,7 +186,11 @@ def validate_rows(
         report.missing = sorted(set(requested) - got)
         report.unexpected = sorted(got - set(requested))
         if report.missing:
-            report.warnings.append(f"{len(report.missing)} requested offer(s) have no evaluation: {report.missing[:20]}")
+            message = f"{len(report.missing)} requested offer(s) have no evaluation: {report.missing[:20]}"
+            if allow_partial:
+                report.warnings.append(message + " (stored anyway: --allow-partial)")
+            else:
+                report.errors.append(message + "; evaluate them, or import with --allow-partial and evaluate them later")
         if report.unexpected:
             report.errors.append(f"offer(s) not in the requested batch: {report.unexpected[:20]}")
     return cleaned, report
@@ -162,22 +202,28 @@ def import_evaluations(
     *,
     requested: list[int] | None = None,
     evaluator: str | None = None,
-    strict: bool = False,
+    allow_partial: bool = False,
+    exclusions: Iterable[Any] | None = None,
 ) -> ImportReport:
-    """Validate everything first; store all rows or nothing."""
+    """Validate everything first; store all rows or nothing.
+
+    ``exclusions``: the profile exclusions the evaluator worked with (from the batch file
+    when known, else the current profile); recorded as a fingerprint on each evaluation.
+    """
     rows, batch_id, doc_requested = parse_import_document(document)
-    cleaned, report = validate_rows(session, rows, requested=requested if requested is not None else doc_requested)
+    cleaned, report = validate_rows(
+        session, rows, requested=requested if requested is not None else doc_requested, allow_partial=allow_partial
+    )
     report.batch_id = batch_id
-    if strict and report.missing:
-        report.errors.append("strict mode: every requested offer must be evaluated")
     if not report.ok:
         return report
+    fingerprint = exclusions_fingerprint(exclusions) if exclusions is not None else None
     unchanged = []
     for data in cleaned:
-        if _same_as_current(session, data):
+        if _same_as_current(session, data, fingerprint):
             unchanged.append(data["offer_id"])
             continue
-        evaluation = _store(session, data, evaluator=evaluator)
+        evaluation = _store(session, data, evaluator=evaluator, exclusions_sha256=fingerprint)
         report.stored.append(evaluation.id)  # type: ignore[arg-type]
     if unchanged:
         report.warnings.append(f"{len(unchanged)} evaluation(s) identical to the current one were skipped: {unchanged[:20]}")
@@ -187,17 +233,23 @@ def import_evaluations(
 _COMPARED = ("grade", "score", "reasons", "strengths", "gaps", "hard_blockers", "cv_track")
 
 
-def _same_as_current(session: Session, data: dict[str, Any]) -> bool:
-    """True when the offer's current evaluation already says exactly this (re-imported file)."""
+def _same_as_current(session: Session, data: dict[str, Any], fingerprint: str | None = None) -> bool:
+    """True when the offer's current evaluation already says exactly this (re-imported file)
+    and was made with the same exclusions."""
     current = latest_evaluation(session, data["offer_id"])
     if current is None:
         return False
+    if fingerprint is not None and current.exclusions_sha256 != fingerprint:
+        return False  # a re-evaluation under new exclusions is recorded even when the grade stays
     return all((getattr(current, key) or None) == (data.get(key) or None) for key in _COMPARED)
 
 
-def _store(session: Session, data: dict[str, Any], *, evaluator: str | None) -> Evaluation:
+def _store(
+    session: Session, data: dict[str, Any], *, evaluator: str | None, exclusions_sha256: str | None = None
+) -> Evaluation:
     evaluation = Evaluation(
         **{k: v for k, v in data.items() if k in EVALUATION_FIELDS},
+        exclusions_sha256=exclusions_sha256,
     )
     if evaluator and not evaluation.evaluator:
         evaluation.evaluator = evaluator
@@ -208,12 +260,14 @@ def _store(session: Session, data: dict[str, Any], *, evaluator: str | None) -> 
     return evaluation
 
 
-def add_evaluation(session: Session, data: dict[str, Any]) -> Evaluation:
+def add_evaluation(session: Session, data: dict[str, Any], *, exclusions: Iterable[Any] | None = None) -> Evaluation:
+    """One evaluation (main agent, API, demo). ``exclusions``: the profile exclusions it was made with."""
     cleaned, errors = check_row(data, 0)
     if errors or cleaned is None:
         raise ServiceError("Invalid evaluation", details=[e.replace("evaluation #1: ", "") for e in errors])
     get_or_404(session, Offer, cleaned["offer_id"], "Offer")
-    return _store(session, cleaned, evaluator=None)
+    fingerprint = exclusions_fingerprint(exclusions) if exclusions is not None else None
+    return _store(session, cleaned, evaluator=None, exclusions_sha256=fingerprint)
 
 
 # ---------------------------------------------------------------------- queries
@@ -282,6 +336,9 @@ def offer_packet(session: Session, offer: Offer) -> dict[str, Any]:
             "max": offer.salary_max,
             "currency": offer.salary_currency,
             "period": offer.salary_period,
+            # "stated", "inferred" (period read from the size of the amounts) or "unknown" (no monthly values).
+            "period_status": salary_period_state(offer),
+            "period_inferred": offer.salary_period_inferred,
             "basis": offer.salary_basis,
             "monthly_min": offer.salary_monthly_min,
             "monthly_max": offer.salary_monthly_max,
@@ -319,18 +376,25 @@ def export_batches(
     statuses: list[str] | None = None,
     batch_size: int = 10,
     include_evaluated: bool = False,
+    only_stale: bool = False,
     limit: int | None = None,
 ) -> dict[str, Any]:
+    """Batch files for evaluators. ``only_stale``: only offers whose current evaluation was
+    made with other exclusions than the profile has now (re-evaluation after a change)."""
     if batch_size < 1:
         raise ServiceError("batch size must be at least 1")
     statuses = statuses or ["new"]
-    evaluated = set(latest_by_offer(session)) if not include_evaluated else set()
+    current = latest_by_offer(session)
+    evaluated = set(current) if not (include_evaluated or only_stale) else set()
     stmt = (
         select(Offer)
         .where(col(Offer.triage_status).in_(statuses), col(Offer.duplicate_of_id).is_(None), Offer.live_status != "expired")
         .order_by(col(Offer.id))
     )
     offers = [o for o in session.exec(stmt).all() if o.id not in evaluated]
+    if only_stale:
+        fingerprint = exclusions_fingerprint(profile.get("exclusions"))
+        offers = [o for o in offers if o.id in current and is_stale(current[o.id], fingerprint)]
     if limit:
         offers = offers[:limit]
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -377,12 +441,30 @@ def find_batch_file(result_path: Path, batch_id: str | None) -> Path | None:
     return candidate if candidate.is_file() and candidate.resolve() != result_path.resolve() else None
 
 
-def requested_ids_from_batch(batch_path: Path) -> list[int]:
+def _read_batch(batch_path: Path) -> dict[str, Any]:
     try:
         document = json.loads(batch_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise ServiceError(f"Cannot read batch file {batch_path}: {exc}") from exc
-    ids = document.get("requested_ids") if isinstance(document, dict) else None
+    if not isinstance(document, dict):
+        raise ServiceError(f"{batch_path} is not an exported batch (expected a JSON object)")
+    return document
+
+
+def requested_ids_from_batch(batch_path: Path) -> list[int]:
+    ids = _read_batch(batch_path).get("requested_ids")
     if not isinstance(ids, list):
         raise ServiceError(f"{batch_path} has no requested_ids list")
     return [int(i) for i in ids]
+
+
+def exclusions_from_batch(batch_path: Path) -> list[str] | None:
+    """The exclusions the evaluator saw (the batch's candidate summary), or None when absent."""
+    candidate = _read_batch(batch_path).get("candidate")
+    exclusions = candidate.get("exclusions") if isinstance(candidate, dict) else None
+    return list(exclusions) if isinstance(exclusions, list) else None
+
+
+def is_stale(evaluation: Evaluation, current_fingerprint: str) -> bool:
+    """True when the evaluation was not made with the current exclusions (or this is unknown)."""
+    return evaluation.exclusions_sha256 != current_fingerprint

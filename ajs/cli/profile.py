@@ -92,6 +92,9 @@ def run_validate(args: argparse.Namespace) -> int:
     paths = get_paths()
     errors, warnings = validate_file(paths)
     data = {"ok": not errors, "file": str(paths.profile_file), "errors": errors, "warnings": warnings}
+    if not errors:
+        # After a hand edit: derived salaries follow compensation.currency and fx_rates again.
+        data.update(_after_change(paths, "compensation"))
 
     def text() -> str:
         lines = [f"{paths.profile_file}: " + ("OK" if not errors else f"{len(errors)} problem(s)")]

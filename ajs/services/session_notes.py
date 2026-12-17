@@ -6,11 +6,13 @@ from sqlmodel import Session, col, select
 
 from ..models import SessionNote
 from .errors import ServiceError
+from .secret_check import refuse_secrets
 
 
 def add_note(session: Session, *, summary: str, next_steps: str | None = None, open_items: list[str] | None = None) -> SessionNote:
     if not summary or not summary.strip():
         raise ServiceError("session note: summary is required")
+    refuse_secrets("session note", {"summary": summary, "next_steps": next_steps, "open_items": list(open_items or [])})
     note = SessionNote(summary=summary.strip(), next_steps=next_steps, open_items=list(open_items or []))
     session.add(note)
     session.flush()

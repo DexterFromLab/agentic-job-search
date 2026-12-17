@@ -10,6 +10,9 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -100,7 +103,7 @@ class ProfileError(ServiceError):
 
 # ----------------------------------------------------------------------- reading
 
-_cache: dict[Path, tuple[float, dict[str, Any]]] = {}
+_cache: dict[Path, tuple[float, dict[str, Any], list[str]]] = {}
 
 
 def read_raw(paths: DataPaths) -> dict[str, Any]:
@@ -129,24 +132,98 @@ def merge_defaults(data: dict[str, Any]) -> dict[str, Any]:
     return merged
 
 
-def load_profile(paths: DataPaths | None) -> dict[str, Any]:
-    """Profile merged with defaults. Missing or unreadable file -> defaults (never raises)."""
+_strict_reads: ContextVar[bool] = ContextVar("ajs_profile_strict_reads", default=False)
+_FIX_HINT = "Fix the file (or use `ajs profile set`), then run `ajs profile validate`."
+
+
+@contextmanager
+def strict_reads() -> Iterator[None]:
+    """Within this block :func:`load_profile` raises on a broken profile (the CLI uses it for
+    every command, so the user gets one clear message instead of a traceback later)."""
+    token = _strict_reads.set(True)
+    try:
+        yield
+    finally:
+        _strict_reads.reset(token)
+
+
+def read_profile(paths: DataPaths | None) -> tuple[dict[str, Any], list[str]]:
+    """``(profile, problems)``: the profile merged with defaults, with every invalid value
+    replaced by its default, and the problems as ``profile.yaml: <key>: <problem>``.
+
+    A missing file gives the defaults and no problems. Cached until the file changes.
+    """
     if paths is None:
-        return copy.deepcopy(DEFAULT_PROFILE)
+        return copy.deepcopy(DEFAULT_PROFILE), []
     path = paths.profile_file
     try:
         mtime = path.stat().st_mtime
     except OSError:
-        return copy.deepcopy(DEFAULT_PROFILE)
+        return copy.deepcopy(DEFAULT_PROFILE), []
     cached = _cache.get(path)
     if cached and cached[0] == mtime:
-        return copy.deepcopy(cached[1])
+        return copy.deepcopy(cached[1]), list(cached[2])
     try:
-        merged = merge_defaults(read_raw(paths))
-    except ProfileError:
-        return copy.deepcopy(DEFAULT_PROFILE)
-    _cache[path] = (mtime, merged)
-    return copy.deepcopy(merged)
+        raw = read_raw(paths)
+    except ProfileError as exc:
+        profile, problems = copy.deepcopy(DEFAULT_PROFILE), [f"profile.yaml: {exc.message}"]
+    else:
+        errors, _ = validate_profile(raw)
+        profile, problems = _sanitized(raw), [f"profile.yaml: {error}" for error in errors]
+    _cache[path] = (mtime, profile, problems)
+    return copy.deepcopy(profile), list(problems)
+
+
+def load_profile(paths: DataPaths | None, *, strict: bool | None = None) -> dict[str, Any]:
+    """Profile merged with defaults; a missing file gives the defaults.
+
+    The file may have been edited by hand, so it is validated on every change. A value of
+    the wrong type never reaches the callers: it is replaced by its default. With
+    ``strict`` (default: inside :func:`strict_reads`, i.e. in CLI commands) a broken file
+    raises :class:`ProfileError` (exit 1) naming each problem, e.g.
+    ``profile.yaml: policies.followup_after_days: expected a whole number of at least 1``.
+    """
+    profile, problems = read_profile(paths)
+    if problems and (strict if strict is not None else _strict_reads.get()):
+        more = f" (and {len(problems) - 1} more problem(s))" if len(problems) > 1 else ""
+        raise ProfileError(f"{problems[0]}{more}. {_FIX_HINT}", details=problems)
+    return profile
+
+
+def _set_value(profile: dict[str, Any], key: str, value: Any) -> None:
+    node = profile
+    parts = key.split(".")
+    for part in parts[:-1]:
+        node = node[part]
+    node[parts[-1]] = value
+
+
+def _sanitized(raw: dict[str, Any]) -> dict[str, Any]:
+    """Merged profile in which every invalid value is replaced by its default (never a wrong type)."""
+    merged = merge_defaults({k: v for k, v in raw.items() if k in DEFAULT_PROFILE})
+    for section, default in DEFAULT_PROFILE.items():
+        if isinstance(default, dict) and not isinstance(merged.get(section), dict):
+            merged[section] = copy.deepcopy(default)
+    for key, kind in TYPES.items():
+        if _check_type(key, get_value(merged, key), kind):
+            _set_value(merged, key, copy.deepcopy(get_value(DEFAULT_PROFILE, key)))
+    for key, allowed in ENUMS.items():
+        if get_value(merged, key) not in allowed:
+            _set_value(merged, key, get_value(DEFAULT_PROFILE, key))
+    market = merged["market"]
+    modes = [m for m in market["work_modes"] if m in WORK_MODES]
+    market["work_modes"] = modes or list(DEFAULT_PROFILE["market"]["work_modes"])
+    candidate = merged["candidate"]
+    if candidate["timezone"] and not is_valid_timezone(candidate["timezone"]):
+        candidate["timezone"] = ""
+    comp = merged["compensation"]
+    if comp["currency"] and not re.fullmatch(r"[A-Z]{3}", comp["currency"].strip().upper()):
+        comp["currency"] = ""
+    comp["fx_rates"] = {
+        code: rate for code, rate in comp["fx_rates"].items() if re.fullmatch(r"[A-Z]{3}", str(code)) and _is_number(rate) and rate > 0
+    }
+    merged["exclusions"] = [item for item in merged["exclusions"] if isinstance(item, str) and item.strip()]
+    return merged
 
 
 def get_value(profile: dict[str, Any], key: str) -> Any:

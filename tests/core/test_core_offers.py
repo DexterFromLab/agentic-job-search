@@ -17,6 +17,12 @@ from ajs.services.offers import add_offer, compute_fingerprint, normalize_url
         ("HTTP://example.org:80/x", "http://example.org/x"),
         ("https://example.org:8443/x/", "https://example.org:8443/x"),
         ("  https://example.com  ", "https://example.com"),
+        # Hash-routed career sites keep the route (the job id lives there); plain anchors go.
+        ("https://careers.example.com/#/job/123", "https://careers.example.com/#/job/123"),
+        ("https://careers.example.com#/job/123/", "https://careers.example.com/#/job/123"),
+        ("https://careers.example.com/jobs?utm_source=x#!/job/9", "https://careers.example.com/jobs#!/job/9"),
+        ("https://careers.example.com/jobs/#/", "https://careers.example.com/jobs"),
+        ("https://careers.example.com/jobs#top", "https://careers.example.com/jobs"),
         (None, None),
         ("", None),
     ],
@@ -37,6 +43,27 @@ def test_fingerprint_ignores_case_accents_legal_form_and_gender_markers():
     assert a == b == "acme robotics|robotics engineer|remote"
     assert compute_fingerprint("Acme Robotics", "Senior Robotics Engineer", "Remote") != a
     assert compute_fingerprint(None, "Robotics Engineer", "Remote") is None
+
+
+def test_hash_routed_offers_are_not_merged(session, profile):
+    first = add_offer(session, {"title": "Python Developer", "url": "https://careers.example.com/#/job/123"}, profile=profile)
+    second = add_offer(session, {"title": "Data Engineer", "url": "https://careers.example.com/#/job/456"}, profile=profile)
+    again = add_offer(session, {"title": "Python Developer", "url": "https://careers.example.com/#/job/123/"}, profile=profile)
+    assert not first.duplicate and not second.duplicate and first.offer.id != second.offer.id
+    assert again.duplicate and again.offer.id == first.offer.id and again.reason == "url"
+
+
+def test_text_folding_keeps_every_script():
+    from ajs.services.companies import company_key
+    from ajs.services.offers import normalize_title
+    from ajs.services.text import fold
+
+    assert normalize_title("Аналитик данных") == "аналитик данных"
+    assert normalize_title("Разработчик Python") != normalize_title("Аналитик данных")
+    assert normalize_title("Główny Inżynier (m/w/d)") == normalize_title("GLOWNY inzynier") == "glowny inzynier"
+    assert company_key("Яндекс") == "яндекс" and company_key("Straße GmbH") == "strasse"
+    assert fold("C++ / C# Developer") == "c++ c# developer" and fold("data_engineer") == "data engineer"
+    assert compute_fingerprint("Ελληνική Εταιρεία", "Μηχανικός", "Αθήνα") is not None
 
 
 def test_dedup_by_url_external_id_and_fingerprint(session, profile):
@@ -113,6 +140,42 @@ def test_cli_offers_update_archive_show(home, cli):
     shown = cli("offers", "show", str(offer_id), "--json").json()
     assert shown["offer"]["triage_status"] == "archived"
     assert "Archived: closed" in shown["offer"]["notes"]
+
+
+@pytest.mark.parametrize("value", ["NO", "no", "yes", "on", "1e3", "1.0", "null", "[a, b]"])
+def test_set_keeps_text_fields_as_typed(home, cli, value):
+    offer_id = cli("offers", "add", "--json", "-", stdin=json.dumps({"title": "Robotics Engineer"})).json()["offers"][0]["id"]
+    result = cli("offers", "update", str(offer_id), "--set", f"country={value}", "--set", f"language={value}",
+                 "--set", f"notes={value}", "--json")
+    assert result.code == 0, result.err
+    assert (result.json()["country"], result.json()["language"], result.json()["notes"]) == (value, value, value)
+    company = cli("companies", "add", "--name", "Acme Robotics", "--set", f"hq_country={value}", "--json").json()
+    shown = cli("companies", "show", str(company["companies"][0]["id"]), "--json").json()["company"]
+    assert shown["hq_country"] == value
+
+
+def test_set_parses_typed_fields_and_refuses_wrong_types(home, cli):
+    offer_id = cli("offers", "add", "--json", "-", stdin=json.dumps({"title": "Robotics Engineer"})).json()["offers"][0]["id"]
+    ok = cli("offers", "update", str(offer_id), "--set", "salary_min=1e3", "--set", "salary_max=2500.5",
+             "--set", "salary_period=month", "--set", "tags=[ros, simulation]", "--set", "deadline_at=2027-01-31", "--json")
+    assert ok.code == 0, ok.err
+    data = ok.json()
+    assert (data["salary_min"], data["salary_max"]) == (1000.0, 2500.5) and sorted(data["tags"]) == ["ros", "simulation"]
+    assert sorted(cli("offers", "update", str(offer_id), "--set", "tags=ros, c++", "--json").json()["tags"]) == ["c++", "ros"]
+    bad = cli("offers", "update", str(offer_id), "--set", "salary_min=lots", "--json")
+    assert bad.code == 1 and "salary_min" in bad.json()["error"]
+    company = cli("companies", "add", "--name", "Acme Robotics", "--json").json()["companies"][0]["id"]
+    assert cli("companies", "update", str(company), "--set", "employees_estimate=250").code == 0
+    assert cli("companies", "update", str(company), "--set", "employees_estimate=many").code == 1
+    cleared = cli("offers", "update", str(offer_id), "--set", "notes=", "--json").json()
+    assert cleared["notes"] is None
+
+
+def test_services_refuse_true_false_in_text_fields(session, profile):
+    with pytest.raises(ServiceError, match="country must be text"):
+        add_offer(session, {"title": "Robotics Engineer", "country": False}, profile=profile)
+    result = add_offer(session, {"title": "Robotics Engineer", "external_id": 12345}, profile=profile)
+    assert result.offer.external_id == "12345"
 
 
 def test_fx_rate_change_recomputes_salaries(home, cli):

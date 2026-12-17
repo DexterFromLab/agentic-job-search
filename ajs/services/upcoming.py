@@ -9,7 +9,7 @@ from sqlmodel import Session, col, select
 
 from ..labels import label
 from ..models import Application, Company, Interview, Offer
-from ..timeutil import now_local, to_aware
+from ..timeutil import now_local, to_aware, to_local
 from .applications import TERMINAL_STATUSES
 from .followups import followups_due
 
@@ -19,6 +19,15 @@ def _offer_line(session: Session, offer: Offer | None) -> str:
         return "—"
     company = session.get(Company, offer.company_id) if offer.company_id else None
     return f"{offer.title} · {company.name}" if company else offer.title
+
+
+def deadline_end(deadline: datetime) -> datetime:
+    """When a deadline really ends. A date-only deadline is stored as local midnight at the
+    start of that day; the posting means the whole day, so it ends at the end of the day."""
+    local = to_local(deadline)
+    if (local.hour, local.minute, local.second, local.microsecond) == (0, 0, 0, 0):
+        return local + timedelta(days=1) - timedelta(seconds=1)
+    return local
 
 
 def upcoming(
@@ -51,15 +60,18 @@ def upcoming(
             }
         )
 
+    start_of_today = to_local(now).replace(hour=0, minute=0, second=0, microsecond=0)
     offers = session.exec(
         select(Offer).where(
             col(Offer.deadline_at).is_not(None),
-            Offer.deadline_at >= now,  # type: ignore[operator]
+            Offer.deadline_at >= start_of_today,  # type: ignore[operator]
             Offer.deadline_at <= horizon,  # type: ignore[operator]
             col(Offer.triage_status).not_in(["skipped", "archived"]),
         )
     ).all()
     for offer in offers:
+        if deadline_end(offer.deadline_at) < to_aware(now):  # type: ignore[arg-type]
+            continue  # a deadline with a time of day that has passed today
         items.append(
             {
                 "type": "deadline",

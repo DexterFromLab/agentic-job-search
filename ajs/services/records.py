@@ -10,6 +10,7 @@ from sqlmodel import Session, SQLModel, select
 from ..models import Company, Flag, Offer, Recruiter, ResearchNote, Tag
 from .common import check_choice, coerce_datetime, get_or_404, touch
 from .errors import Conflict, ServiceError
+from .secret_check import refuse_secrets
 
 
 def _owner(session: Session, data: dict[str, Any], what: str, *, creating: bool) -> None:
@@ -37,6 +38,7 @@ def save_note(session: Session, data: dict[str, Any], obj: ResearchNote | None =
     check_choice("reliability", data.get("reliability"), "reliability")
     if (obj is None or "content" in data) and not (data.get("content") or "").strip():
         raise ServiceError("A research note needs content")
+    refuse_secrets("research note", {k: data.get(k) for k in ("title", "content", "source_url", "source_name")})
     if "collected_at" in data:
         data["collected_at"] = coerce_datetime(data["collected_at"], "collected_at")
     return _apply(session, obj or ResearchNote(content=data["content"]), data)  # type: ignore[return-value]

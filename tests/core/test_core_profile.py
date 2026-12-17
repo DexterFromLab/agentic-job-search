@@ -88,3 +88,50 @@ def test_profile_cli(home, cli):
     assert cli("profile", "set", "policies.optional_consents", "maybe").code == 1
     shown = cli("profile", "show", "--json").json()
     assert shown["candidate"]["display_name"] == "Alex Example"
+
+
+def _edit(home, old, new):
+    text = home.profile_file.read_text(encoding="utf-8")
+    assert old in text
+    home.profile_file.write_text(text.replace(old, new), encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message", "argv"),
+    [
+        ("followup_after_days: 10", "followup_after_days: ten",
+         "profile.yaml: policies.followup_after_days: expected a whole number of at least 1", ("status",)),
+        ("max_open_applications_per_company: 3", 'max_open_applications_per_company: "3"',
+         "profile.yaml: policies.max_open_applications_per_company: expected a whole number", ("plan", "build")),
+        ('exclusions: ["on-call duty"]', "exclusions: on-call duty", "profile.yaml: exclusions: expected a list", ("plan", "build")),
+        ('exclusions: ["on-call duty"]', "exclusions: [on-call duty", "profile.yaml:", ("status",)),  # broken YAML
+    ],
+)
+def test_hand_edited_profile_gives_a_clear_cli_error(home, cli, old, new, message, argv):
+    _edit(home, old, new)
+    text = cli(*argv)
+    assert text.code == 1 and message in text.err and "Traceback" not in text.err
+    assert "ajs profile validate" in text.err
+    data = cli(*argv, "--json").json()
+    assert data["ok"] is False and data["exit_code"] == 1 and message in data["error"]
+    assert any(d.startswith("profile.yaml:") for d in data["details"])
+    # The tools that repair the file still work.
+    assert cli("profile", "validate").code == 1
+
+
+def test_broken_values_never_reach_lenient_readers(home):
+    """Outside the CLI (dashboard, API) a broken value is replaced by its default, with the problem listed."""
+    from ajs.services.profile import read_profile
+
+    _edit(home, "followup_after_days: 10", "followup_after_days: ten")
+    _edit(home, "max_open_applications_per_company: 3", 'max_open_applications_per_company: "7"')
+    _edit(home, "work_modes: [remote, hybrid]", "work_modes: [remote, sometimes]")
+    _edit(home, "policies:", "policies:\n  min_grade_to_apply: Z")
+    profile, problems = read_profile(home)
+    assert profile["policies"]["followup_after_days"] == 10 and profile["policies"]["max_open_applications_per_company"] == 3
+    assert profile["policies"]["min_grade_to_apply"] == "B" and profile["market"]["work_modes"] == ["remote"]
+    assert len(problems) == 4 and all(p.startswith("profile.yaml: ") for p in problems)
+    assert load_profile(home) == profile
+    with pytest.raises(ProfileError) as raised:
+        load_profile(home, strict=True)
+    assert raised.value.details == problems

@@ -79,3 +79,81 @@ def test_db_migrate_command_reports_up_to_date(home, cli):
     data = result.json()
     assert data["before"] == data["after"] == head_revision()
     assert data["backup"] is None
+
+
+def _stamp(db_file, revision):
+    import sqlite3
+
+    with sqlite3.connect(db_file) as connection:
+        connection.execute("UPDATE alembic_version SET version_num = ?", (revision,))
+
+
+def test_upgrade_backs_up_a_non_empty_database_first(home, cli):
+    """An implicit upgrade (any command) copies the database to backups/ before touching it."""
+    import sqlite3
+
+    from alembic import command
+
+    from ajs.db import _alembic_config
+
+    home.db_file.unlink()
+    url = f"sqlite:///{home.db_file}"
+    command.upgrade(_alembic_config(url), "0002")
+    with sqlite3.connect(home.db_file) as connection:
+        connection.execute(
+            "INSERT INTO offers (id, title, source, triage_status, live_status, found_at, created_at, updated_at, "
+            "salary_min, salary_max, salary_currency, salary_monthly_min, salary_monthly_max, salary_monthly_currency) "
+            "VALUES (1, 'Robotics Engineer', 'other', 'new', 'unknown', '2026-12-01 10:00:00', '2026-12-01 10:00:00', "
+            "'2026-12-01 10:00:00', 150, 190, 'EUR', 150, 190, 'EUR')"
+        )
+    result = cli("offers", "list", "--json")
+    assert result.code == 0, result.err
+    backups = sorted(home.backups_dir.glob("ajs-*-pre-*.db"))
+    assert [b.name.endswith(f"-pre-{head_revision()}.db") for b in backups] == [True]
+    assert current_revision(backups[0]) == "0002"  # the copy is the database before the upgrade
+    with sqlite3.connect(backups[0]) as connection:
+        assert connection.execute("SELECT title FROM offers").fetchall() == [("Robotics Engineer",)]
+    assert current_revision(home.db_file) == head_revision()
+    # "150-190 EUR" without a period was stored as a monthly salary by the old rules; now it reads as hourly.
+    offer = result.json()[0]
+    assert offer["salary_monthly_max"] == 190 * 168.0
+    assert cli("offers", "show", "1", "--json").json()["offer"]["salary_period_inferred"] == "hour"
+    # Up to date now: no further backups.
+    assert cli("status", "--json").code == 0 and len(list(home.backups_dir.glob("*.db"))) == 1
+
+
+def test_fresh_database_is_not_backed_up(tmp_path):
+    url = f"sqlite:///{tmp_path / 'state' / 'ajs.db'}"
+    assert run_migrations(url) is None
+    assert not (tmp_path / "backups").exists()
+
+
+def test_database_from_a_newer_version_is_refused(home, cli):
+    from ajs.db import SchemaTooNew
+
+    _stamp(home.db_file, "0999")
+    for argv in (("status",), ("offers", "list"), ("db", "migrate")):
+        result = cli(*argv)
+        assert result.code == 1, argv
+        assert "created by a newer version of Agentic Job Search; update the project (git pull)" in result.err
+        assert "Traceback" not in result.err
+    data = cli("status", "--json").json()
+    assert data["ok"] is False and data["exit_code"] == 1 and "newer version" in data["error"]
+    assert current_revision(home.db_file) == "0999"  # untouched
+    assert not home.backups_dir.exists() or not list(home.backups_dir.glob("*.db"))
+    import pytest
+
+    with pytest.raises(SchemaTooNew):
+        ensure_migrated(home)
+
+
+def test_db_migrate_reports_the_backup(home, cli):
+    from alembic import command
+
+    from ajs.db import _alembic_config
+
+    home.db_file.unlink()
+    command.upgrade(_alembic_config(f"sqlite:///{home.db_file}"), "0002")
+    data = cli("db", "migrate", "--json").json()
+    assert data["before"] == "0002" and data["after"] == head_revision()
+    assert data["backup"] and data["backup"].endswith(f"-pre-{head_revision()}.db")

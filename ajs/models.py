@@ -4,8 +4,8 @@ Vocabulary fields are plain strings in the database; the allowed values live in
 :mod:`ajs.labels` and are enforced by the services layer (and API schemas).
 All datetimes are timezone-aware and stored in UTC (see :mod:`ajs.timeutil`).
 
-``migrations/versions/0001_baseline.py`` must match this module exactly; a test
-compares the migrated schema with this metadata.
+The migrations in ``migrations/versions/`` (baseline 0001 plus later revisions) must
+produce exactly this schema; a test compares the migrated schema with this metadata.
 """
 
 from datetime import datetime
@@ -132,12 +132,15 @@ class Offer(SQLModel, table=True):
     salary_min: Optional[float] = None
     salary_max: Optional[float] = None
     salary_currency: Optional[str] = None
-    salary_period: Optional[str] = None  # missing = month
+    salary_period: Optional[str] = None  # as published; missing = not stated (never assumed)
     salary_basis: Optional[str] = None
     # Derived: period and currency conversion only (no taxes), in profile.compensation.currency.
     salary_monthly_min: Optional[float] = None
     salary_monthly_max: Optional[float] = None
     salary_monthly_currency: Optional[str] = None
+    # Derived: the period the monthly values assume when the posting states none, inferred from the
+    # size of the amounts only when unambiguous (hour, month or year). NULL = stated or unknown.
+    salary_period_inferred: Optional[str] = None
     triage_status: str = "new"
     posted_at: Optional[datetime] = None
     deadline_at: Optional[datetime] = None
@@ -218,6 +221,9 @@ class Evaluation(SQLModel, table=True):
     cv_track: Optional[str] = None
     evaluator: Optional[str] = None
     rubric_version: Optional[str] = None
+    # sha256 of the profile exclusions the evaluator worked with (NULL = not recorded). When it
+    # differs from the current exclusions, `ajs plan build` lists the offer as needing re-evaluation.
+    exclusions_sha256: Optional[str] = None
     created_at: datetime = Field(default_factory=now_utc)
 
 

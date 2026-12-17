@@ -12,6 +12,19 @@ takes the latest evaluation of each offer and keeps offers that:
 * are still open: not archived, rejected, expired or a repost of another offer;
 * have no application yet;
 * fit the per-company (or corporate group) limit and the reapply cooldown.
+
+Exclusions in the plan's output:
+
+* an open offer whose latest evaluation is X because of an exclusion (a hard blocker
+  that names it) is listed in ``skipped`` with that blocker;
+* ``needs_reevaluation`` lists open offers whose latest evaluation was made with other
+  exclusions than the profile has now (or before exclusions were recorded). Their grades
+  may be out of date: re-evaluate them (``ajs eval export --stale``) and build the plan
+  again. Planned items carry the same flag.
+
+Pay: ``below_minimum`` compares the monthly maximum with ``compensation.minimum_monthly``
+only in the profile currency and with a stated or inferred period; otherwise
+``salary_note`` says why it cannot be compared.
 """
 
 from __future__ import annotations
@@ -30,8 +43,10 @@ from .applications import active_applications_for_company, check_reapply_cooldow
 from .companies import company_key
 from .decisions import add_decision
 from .errors import PolicyBlocked
-from .evaluations import GRADES, latest_by_offer
+from .evaluations import GRADES, exclusions_fingerprint, is_stale, latest_by_offer
 from .profile import company_limit, min_grade
+from .salary import compare_with_minimum
+from .text import fold
 
 PLAN_GRADES = ("A", "B", "C")
 PLANNABLE_TRIAGE = ("new", "shortlisted")
@@ -51,7 +66,8 @@ def build_plan(
         grades = PLAN_GRADES[: PLAN_GRADES.index(floor) + 1]
     grades = tuple(g for g in grades if g in GRADES and g != "X") or PLAN_GRADES
     limit = company_limit(profile)
-    minimum = (profile.get("compensation") or {}).get("minimum_monthly")
+    exclusions = [e for e in profile.get("exclusions") or [] if isinstance(e, str) and e.strip()]
+    fingerprint = exclusions_fingerprint(exclusions)
     current = latest_by_offer(session)
     with_application: dict[int, str] = {}
     for app in session.exec(select(Application).order_by(col(Application.id))).all():
@@ -60,9 +76,18 @@ def build_plan(
 
     candidates = []
     skipped: list[dict[str, Any]] = []
+    stale: list[dict[str, Any]] = []
 
     def skip(offer: Offer, reason: str) -> None:
         skipped.append({"offer_id": offer.id, "title": offer.title, "reason": reason})
+
+    def still_open(offer: Offer) -> bool:
+        return (
+            offer.triage_status in PLANNABLE_TRIAGE
+            and not offer.duplicate_of_id
+            and offer.live_status != "expired"
+            and offer.id not in with_application
+        )
 
     for offer_id in list(current) + [i for i in exceptions if i not in current]:
         evaluation = current.get(offer_id)
@@ -70,8 +95,24 @@ def build_plan(
         if offer is None:
             continue
         exception = offer.user_exception
+        if evaluation is not None and still_open(offer) and is_stale(evaluation, fingerprint):
+            stale.append(
+                {
+                    "offer_id": offer.id,
+                    "title": offer.title,
+                    "grade": evaluation.grade,
+                    "evaluated_at": evaluation.created_at,
+                    "reason": "evaluated before exclusions were recorded"
+                    if evaluation.exclusions_sha256 is None
+                    else "evaluated with other exclusions than your profile has now",
+                }
+            )
         if not exception:
             if evaluation is None or evaluation.grade not in grades:
+                if evaluation is not None and evaluation.grade == "X" and still_open(offer):
+                    named = _exclusion_blockers(evaluation.hard_blockers, exclusions)
+                    if named:
+                        skip(offer, "your exclusion: " + "; ".join(named))
                 continue
         if offer.triage_status not in PLANNABLE_TRIAGE:
             skip(offer, f"offer is {offer.triage_status}")
@@ -105,10 +146,14 @@ def build_plan(
 
     candidates.sort(key=rank)
 
+    stale_ids = {row["offer_id"] for row in stale}
     planned: Counter[Any] = Counter()
     active_cache: dict[Any, int] = {}
     items: list[dict[str, Any]] = []
     for evaluation, offer in candidates:
+        if max_items is not None and len(items) >= max_items:
+            skip(offer, "beyond the requested plan size")
+            continue
         company = limit_company(session, offer)
         if company is not None and limit is not None:
             # The limit counts the whole corporate group when one is set.
@@ -120,9 +165,7 @@ def build_plan(
                 skip(offer, f"company limit ({limit}) reached for {who}")
                 continue
             planned[key] += 1
-        if max_items is not None and len(items) >= max_items:
-            skip(offer, "beyond the requested plan size")
-            continue
+        pay = compare_with_minimum(offer, profile)
         items.append(
             {
                 "offer_id": offer.id,
@@ -133,11 +176,12 @@ def build_plan(
                 "cv_track": evaluation.cv_track if evaluation else None,
                 "reasons": evaluation.reasons if evaluation else None,
                 "user_exception": offer.user_exception,
-                "below_minimum": bool(
-                    minimum is not None and offer.salary_monthly_max is not None and offer.salary_monthly_max < float(minimum)
-                ),
+                "below_minimum": pay["below_minimum"],
+                "salary_period": pay["salary_period"],
+                "salary_note": pay["salary_note"],
                 "salary_monthly_max": offer.salary_monthly_max,
                 "salary_monthly_currency": offer.salary_monthly_currency,
+                "needs_reevaluation": offer.id in stale_ids,
                 "url": offer.url,
             }
         )
@@ -149,6 +193,7 @@ def build_plan(
         "company_limit": limit,
         "items": items,
         "skipped": skipped,
+        "needs_reevaluation": stale,
         "decision_id": None,
         "file": None,
     }
@@ -156,7 +201,7 @@ def build_plan(
         out_dir.mkdir(parents=True, exist_ok=True)
         path = out_dir / f"plan-{stamp:%Y%m%d-%H%M%S}.json"
         plan["file"] = str(path)
-        path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+        path.write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     if create_decision and items:
         lines = [
             f"- #{i['offer_id']} {i['title']}"
@@ -164,8 +209,15 @@ def build_plan(
             + (f" (grade {i['grade']})" if i["grade"] else "")
             + (f" [your exception: {i['user_exception']}]" if i["user_exception"] else "")
             + (" [pays less than your minimum: check the salary basis]" if i["below_minimum"] else "")
+            + (f" [{i['salary_note']}]" if i["salary_note"] and not i["below_minimum"] else "")
+            + (" [graded before your latest exclusions: re-check]" if i["needs_reevaluation"] else "")
             for i in items
         ]
+        if stale:
+            lines.append(
+                f"\n{len(stale)} open offer(s) were graded with other exclusions than your profile has now; "
+                "their grades may be out of date."
+            )
         decision = add_decision(
             session,
             question=f"Shall I prepare applications for these {len(items)} offers?",
@@ -177,5 +229,16 @@ def build_plan(
         )
         plan["decision_id"] = decision.id
         if plan["file"]:
-            Path(plan["file"]).write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
+            Path(plan["file"]).write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")
     return plan
+
+
+def _exclusion_blockers(blockers: list[str], exclusions: list[str]) -> list[str]:
+    """The hard blockers that come from a profile exclusion (they name it, or start with "exclusion")."""
+    keys = [fold(e) for e in exclusions if fold(e)]
+    named = []
+    for blocker in blockers or []:
+        text = fold(blocker)
+        if text.startswith("exclusion") or any(key in text for key in keys):
+            named.append(blocker)
+    return named

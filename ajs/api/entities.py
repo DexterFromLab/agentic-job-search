@@ -3,6 +3,12 @@
 Not exposed here on purpose: application packages, approvals and submissions
 (approvals are created only by the dashboard approval route), and the profile
 (changed with `ajs profile set`, which validates the whole file).
+
+DELETE exists only for tags, flags, research notes and recruiters: removing them
+leaves every history row in place (a deleted recruiter is unlinked from events and
+interviews). Companies, offers, applications and interviews are never deleted through
+the API: their rows carry history, packages, approvals and submissions (offers are
+archived with ``POST /api/offers/{id}/archive``, applications are withdrawn).
 """
 
 from __future__ import annotations
@@ -98,7 +104,7 @@ def _interview_update(session: Session, obj: Interview, data: dict[str, Any], ct
 
 
 def _evaluation_create(session: Session, data: dict[str, Any], ctx: ApiContext) -> tuple[Any, dict[str, Any]]:
-    return evaluation_service.add_evaluation(session, data), {}
+    return evaluation_service.add_evaluation(session, data, exclusions=ctx.profile.get("exclusions") or []), {}
 
 
 def _record(save: Any) -> tuple[Any, Any]:
@@ -171,6 +177,7 @@ ENTITY_SPECS: list[EntitySpec] = [
         default_order=("-collected_at", "-id"),
         create=_note_create,
         update=_note_update,
+        allow_delete=True,
     ),
     EntitySpec(
         model=Flag,
@@ -182,6 +189,7 @@ ENTITY_SPECS: list[EntitySpec] = [
         default_order=("id",),
         create=_flag_create,
         update=_flag_update,
+        allow_delete=True,
     ),
     EntitySpec(
         model=Recruiter,
@@ -192,6 +200,7 @@ ENTITY_SPECS: list[EntitySpec] = [
         default_order=("name",),
         create=_recruiter_create,
         update=_recruiter_update,
+        allow_delete=True,
     ),
     EntitySpec(
         model=CvVersion,
@@ -257,6 +266,7 @@ ENTITY_SPECS: list[EntitySpec] = [
         default_order=("name",),
         create=_tag_create,
         update=_tag_update,
+        allow_delete=True,
     ),
     # Read-only lists (written with `ajs decisions|rules|session|inbox` or the dashboard).
     EntitySpec(model=Decision, path="decisions", name="Decision", title="Decisions", search_fields=("question", "context"), default_order=("-created_at", "-id"), allow_delete=False),

@@ -1,4 +1,11 @@
-"""Database engine, sessions, migrations and read-only access."""
+"""Database engine, sessions, migrations and read-only access.
+
+Schema upgrades run automatically (every command opens the database through
+:func:`open_session`). Before an existing, non-empty database is upgraded it is copied
+to ``<data home>/backups/ajs-<timestamp>-pre-<revision>.db`` with the SQLite backup API.
+A database stamped with a revision this code does not know (made by a newer version)
+is refused with :class:`SchemaTooNew` instead of being touched.
+"""
 
 from __future__ import annotations
 
@@ -13,6 +20,16 @@ from sqlalchemy.engine import Engine
 from sqlmodel import Session, create_engine
 
 from .config import ALEMBIC_INI, MIGRATIONS_DIR, DataPaths, db_url
+from .services.errors import ServiceError
+
+NEWER_SCHEMA_MESSAGE = (
+    "This data home was created by a newer version of Agentic Job Search; "
+    "update the project (git pull) before using it."
+)
+
+
+class SchemaTooNew(ServiceError):
+    """The database revision is unknown to this code (created by a newer version)."""
 
 
 def sqlite_path(url: str) -> Path | None:
@@ -55,20 +72,86 @@ def _alembic_config(url: str) -> Any:
     return cfg
 
 
-def run_migrations(url: str) -> None:
-    """``alembic upgrade head`` for the given database."""
+def run_migrations(url: str, *, backup: bool = True) -> Path | None:
+    """``alembic upgrade head`` for the given database. Returns the backup made first, if any.
+
+    Refuses (:class:`SchemaTooNew`) a database at a revision this code does not know.
+    With ``backup``, an existing non-empty database that is behind is copied first
+    (see :func:`backup_before_upgrade`).
+    """
     from alembic import command
 
     path = sqlite_path(url)
     if path is not None:
         path.parent.mkdir(parents=True, exist_ok=True)
+    before = current_revision(path) if path is not None else None
+    if before is not None and before not in known_revisions():
+        raise SchemaTooNew(NEWER_SCHEMA_MESSAGE, details=[f"database revision {before}; this version knows up to {head_revision()}"])
+    head = head_revision()
+    made = None
+    if backup and path is not None and before != head and _has_tables(path):
+        made = backup_before_upgrade(path, head)
     command.upgrade(_alembic_config(url), "head")
+    return made
 
 
 def head_revision() -> str | None:
     from alembic.script import ScriptDirectory
 
     return ScriptDirectory.from_config(_alembic_config("sqlite://")).get_current_head()
+
+
+def known_revisions() -> set[str]:
+    from alembic.script import ScriptDirectory
+
+    return {script.revision for script in ScriptDirectory.from_config(_alembic_config("sqlite://")).walk_revisions()}
+
+
+def _has_tables(db_file: Path) -> bool:
+    if not db_file.is_file() or db_file.stat().st_size == 0:
+        return False
+    try:
+        with readonly_connection(db_file) as conn:
+            return conn.execute("SELECT count(*) FROM sqlite_master WHERE type = 'table'").fetchone()[0] > 0
+    except sqlite3.Error:
+        return False
+
+
+def backups_dir_for(db_file: Path) -> Path:
+    """``<data home>/backups`` for ``<data home>/state/ajs.db``; else ``backups`` next to the file."""
+    folder = db_file.parent
+    return folder.parent / "backups" if folder.name == "state" else folder / "backups"
+
+
+def backup_sqlite(source: Path, target: Path) -> Path:
+    """Consistent copy of a SQLite database with the backup API (safe while others read it)."""
+    target.parent.mkdir(parents=True, exist_ok=True)
+    src = sqlite3.connect(Path(source).resolve().as_uri() + "?mode=ro", uri=True)
+    dest = sqlite3.connect(target)
+    try:
+        src.backup(dest)
+    finally:
+        dest.close()
+        src.close()
+    return target
+
+
+def unique_backup_path(folder: Path, suffix: str = "") -> Path:
+    from .timeutil import now_local
+
+    stem = f"ajs-{now_local():%Y%m%d-%H%M%S}{suffix}"
+    target = folder / f"{stem}.db"
+    counter = 1
+    while target.exists():
+        target = folder / f"{stem}-{counter}.db"
+        counter += 1
+    return target
+
+
+def backup_before_upgrade(db_file: Path, revision: str | None) -> Path:
+    """Copy the database to ``backups/ajs-<timestamp>-pre-<revision>.db`` before a schema upgrade."""
+    target = unique_backup_path(backups_dir_for(db_file), f"-pre-{revision or 'head'}")
+    return backup_sqlite(db_file, target)
 
 
 def current_revision(db_file: Path) -> str | None:
@@ -83,11 +166,44 @@ def current_revision(db_file: Path) -> str | None:
     return row[0] if row else None
 
 
+def upgrade_database(paths: DataPaths) -> dict[str, Any]:
+    """Bring the data home's database to the code's schema: refuse a newer one, back up,
+    upgrade, then recompute derived offer values (salaries, fingerprints) from the profile.
+
+    Returns ``{"before", "after", "backup", "offers_recomputed"}``.
+    """
+    before = current_revision(paths.db_file)
+    backup = run_migrations(db_url(paths))
+    after = current_revision(paths.db_file)
+    recomputed = _refresh_derived(paths) if before is not None and before != after else None
+    return {"before": before, "after": after, "backup": str(backup) if backup else None, "offers_recomputed": recomputed}
+
+
+def _refresh_derived(paths: DataPaths) -> int | None:
+    """Derived columns may follow new rules after an upgrade. Skipped when the profile is invalid
+    (``ajs profile validate`` recomputes once it is fixed)."""
+    from .services.offers import recompute_all
+    from .services.profile import load_profile
+
+    try:
+        profile = load_profile(paths)
+    except ServiceError:
+        return None
+    engine = make_engine(db_url(paths))
+    try:
+        with Session(engine) as session:
+            count = recompute_all(session, profile)
+            session.commit()
+    finally:
+        engine.dispose()
+    return count
+
+
 def ensure_migrated(paths: DataPaths) -> bool:
     """Upgrade the database when it is behind the code. Returns True when a migration ran."""
     if current_revision(paths.db_file) == head_revision():
         return False
-    run_migrations(db_url(paths))
+    upgrade_database(paths)
     return True
 
 

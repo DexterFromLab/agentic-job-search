@@ -127,3 +127,37 @@ def test_inbox_record_manual_without_message_id(home, cli):
     assert again.code == 0 and again.json()["created"] is False
     missing = cli("inbox", "record", "--provider", "gmail", "--kind", "other", "--summary", "x")
     assert missing.code == 1
+
+
+def _boom(args):
+    raise RuntimeError("disk on fire\nsecond line")
+
+
+def test_unexpected_error_envelope_and_debug_traceback(home, cli, monkeypatch):
+    import ajs.cli as cli_package
+
+    real_build = cli_package.build_parser
+
+    def build_with_boom():
+        parser = real_build()
+        for action in parser._actions:  # `ajs status` now fails with an error no service anticipated
+            if isinstance(action, argparse._SubParsersAction):
+                action.choices["status"].set_defaults(func=_boom)
+        return parser
+
+    monkeypatch.setattr(cli_package, "build_parser", build_with_boom)
+    monkeypatch.delenv("AJS_DEBUG", raising=False)
+    text = cli("status")
+    assert text.code == 1
+    assert text.err.startswith("error: unexpected RuntimeError: disk on fire second line")
+    assert "Traceback" not in text.err and "AJS_DEBUG=1" in text.err
+    data = cli("status", "--json").json()
+    assert data == {
+        "ok": False,
+        "error": "unexpected RuntimeError: disk on fire second line",
+        "details": ["Run the command again with AJS_DEBUG=1 to see the technical details."],
+        "exit_code": 1,
+    }
+    monkeypatch.setenv("AJS_DEBUG", "1")
+    debug = cli("status")
+    assert debug.code == 1 and "Traceback" in debug.err and "RuntimeError: disk on fire" in debug.err

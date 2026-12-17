@@ -8,8 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..config import DataPaths
-from ..db import readonly_connection
-from ..timeutil import now_local
+from ..db import backup_sqlite, readonly_connection, unique_backup_path
 from .errors import ServiceError
 
 
@@ -42,16 +41,4 @@ def backup_database(paths: DataPaths, *, label: str | None = None) -> Path:
     if label:
         clean = re.sub(r"[^A-Za-z0-9._-]+", "-", label).strip("-.")[:40]
         suffix = f"-{clean}" if clean else ""
-    target = paths.backups_dir / f"ajs-{now_local():%Y%m%d-%H%M%S}{suffix}.db"
-    counter = 1
-    while target.exists():
-        target = target.with_name(f"{target.stem}-{counter}.db")
-        counter += 1
-    source = sqlite3.connect(paths.db_file.resolve().as_uri() + "?mode=ro", uri=True)
-    dest = sqlite3.connect(target)
-    try:
-        source.backup(dest)
-    finally:
-        dest.close()
-        source.close()
-    return target
+    return backup_sqlite(paths.db_file, unique_backup_path(paths.backups_dir, suffix))

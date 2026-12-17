@@ -1,5 +1,6 @@
 """Decisions (questions for the user), local rules (never deleted), session notes."""
 
+import json
 from datetime import timedelta
 
 import pytest
@@ -89,3 +90,53 @@ def test_session_notes_and_brief(home, cli):
     assert notes[0]["summary"] == "Imported offers" and notes[0]["open_items"] == ["Ask about salary"]
     brief = cli("session", "brief")
     assert brief.code == 0 and "Imported offers" in brief.out
+
+
+# Fictional secrets, assembled at run time so the repository scanner does not flag this file.
+FAKE_KEY = "sk-ant-" + "example0example0example0"
+FAKE_PASSWORD = "Example" + "Pass42!"
+FAKE_CODE = "48" + "2913"
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ("session", "note", "--summary", f"Logged in to the portal, password: {FAKE_PASSWORD}"),
+        ("session", "note", "--summary", "Checked the inbox", "--open", f"Your verification code is {FAKE_CODE}"),
+        ("rules", "add", "--kind", "lesson", "--text", f"Use the key {FAKE_KEY} for the job board", "--reason", "user said so"),
+        ("decisions", "add", "--question", "Use this login?", "--context", f"hasło: {FAKE_PASSWORD}"),
+        ("inbox", "record", "--kind", "security", "--provider", "manual", "--subject", f"Your verification code is {FAKE_CODE}"),
+    ],
+)
+def test_secrets_are_refused_and_never_echoed(home, cli, argv):
+    result = cli(*argv)
+    assert result.code == 2, result.err
+    assert "Nothing was written" in result.err
+    for secret in (FAKE_KEY, FAKE_PASSWORD, FAKE_CODE):
+        assert secret not in result.err and secret not in result.out
+    data = cli(*argv, "--json").json()
+    assert data["ok"] is False and data["exit_code"] == 2
+    assert all(secret not in json.dumps(data) for secret in (FAKE_KEY, FAKE_PASSWORD, FAKE_CODE))
+    if argv[0] == "session":
+        assert cli("session", "notes", "--json").json() == []
+
+
+def test_secrets_refused_in_answers_research_and_rule_changes(home, cli, session):
+    from ajs.services import decisions, rules
+    from ajs.services.errors import PolicyBlocked
+
+    decision = decisions.add_decision(session, question="Which portal?", options=["A", "B"])
+    rule = rules.add_rule(session, kind="preference", text="Prefer remote roles", reason="onboarding")
+    session.commit()
+    with pytest.raises(PolicyBlocked):
+        decisions.resolve_decision(session, decision.id, answer=f"A, my password: {FAKE_PASSWORD}", via="chat")
+    with pytest.raises(PolicyBlocked):
+        rules.supersede_rule(session, rule.id, text="Prefer remote roles", reason=f"key {FAKE_KEY}")
+    session.rollback()
+    note = [{"company": "Acme Robotics", "kind": "other", "title": "Login", "content": f"api_key = \"{FAKE_PASSWORD}\""}]
+    result = cli("research", "add", "--json", "-", stdin=json.dumps(note))
+    assert result.code == 2 and FAKE_PASSWORD not in result.out + result.err
+    assert cli("research", "list", "--json").json() == []
+    # Ordinary text with numbers and the word "password" is fine.
+    ok = cli("session", "note", "--summary", "Password reset e-mail flagged to the user; interview 2026-12-20 10:00; code review done")
+    assert ok.code == 0, ok.err

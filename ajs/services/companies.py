@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-import unicodedata
 from dataclasses import dataclass
 from typing import Any
 
@@ -14,6 +13,7 @@ from ..models import Company
 from .common import (
     check_choice,
     check_timezone,
+    clean_text_fields,
     coerce_datetime,
     get_or_404,
     reject_unknown,
@@ -21,6 +21,7 @@ from .common import (
     touch,
 )
 from .errors import ServiceError
+from .text import fold
 
 COMPANY_FIELDS = {
     "name", "website", "careers_url", "linkedin_url", "hq_country", "hq_city", "timezone", "size_bucket",
@@ -40,8 +41,8 @@ _LEGAL_RE = re.compile(r"\b(" + "|".join(re.escape(w) for w in sorted(_LEGAL_WOR
 
 
 def normalize_text(value: str | None) -> str:
-    text = "".join(c for c in unicodedata.normalize("NFKD", (value or "").lower()) if not unicodedata.combining(c))
-    return re.sub(r"[^a-z0-9+#]+", " ", text).strip()
+    """See :func:`ajs.services.text.fold` (one normalization for every name and title match)."""
+    return fold(value)
 
 
 def company_key(name: str | None) -> str:
@@ -65,6 +66,7 @@ def find_company(session: Session, name: str) -> Company | None:
 def clean_company_data(data: dict[str, Any], *, creating: bool) -> dict[str, Any]:
     reject_unknown(data, COMPANY_FIELDS | INPUT_EXTRA, "company")
     cleaned = dict(data)
+    clean_text_fields(cleaned, Company, "company")
     if creating or "name" in cleaned:
         name = (cleaned.get("name") or "").strip()
         if not name:
@@ -136,6 +138,8 @@ def group_company_ids(session: Session, company: Company) -> list[int]:
     if not company.group_name:
         return [company.id]  # type: ignore[list-item]
     key = company_key(company.group_name)
+    if not key:  # a group name of only punctuation matches nothing else
+        return [company.id]  # type: ignore[list-item]
     return [c.id for c in session.exec(select(Company).where(col(Company.group_name).is_not(None))).all() if company_key(c.group_name) == key]  # type: ignore[misc]
 
 

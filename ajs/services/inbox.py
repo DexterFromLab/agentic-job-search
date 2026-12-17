@@ -31,6 +31,7 @@ from ..timeutil import now_utc
 from .applications import STAGE_RANK, TERMINAL_STATUSES, add_event, change_status
 from .common import check_actor, check_choice, coerce_datetime, get_or_404
 from .errors import ServiceError
+from .secret_check import refuse_secrets
 
 
 @dataclass
@@ -107,6 +108,7 @@ def record_message(
     check_actor(actor)
     if kind is None:
         raise ServiceError("inbox: kind is required")
+    refuse_secrets("inbox", {"subject": subject, "summary": summary})
     existing = session.exec(select(MailMessage).where(MailMessage.message_id == message_id)).first()
     if existing is not None:
         return RecordResult(existing, False)

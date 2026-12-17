@@ -22,6 +22,7 @@ from ..models import Company, Flag, Offer, ResearchNote
 from .common import check_choice, coerce_datetime, reject_unknown
 from .companies import COMPANY_FIELDS, find_or_create, normalize_text, update_company
 from .errors import ServiceError
+from .secret_check import refuse_secrets
 
 NOTE_KEYS = {"company", "company_id", "offer_id", "kind", "title", "content", "source_url", "source_name", "published_at", "reliability", "text"}
 FLAG_KEYS = {"kind", "text", "source", "source_url", "offer_id"}
@@ -94,6 +95,8 @@ def import_research(session: Session, document: Any) -> dict[str, Any]:
         if not isinstance(raw, dict):
             errors.append(f"{where}: expected a JSON object")
             continue
+        # Outside the per-row error list: a secret stops the whole import (exit 2), nothing is stored.
+        refuse_secrets(where, {k: raw.get(k) for k in ("title", "content", "text", "source_url", "source_name")})
         try:
             reject_unknown(raw, NOTE_KEYS, where)
             company = _company(session, raw.get("company_id"), raw.get("company"), where, create=True) or doc_company

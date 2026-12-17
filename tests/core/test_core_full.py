@@ -17,6 +17,7 @@ RATES = {"USD": 0.9, "GBP": 1.15}
         (120000, "GBP", "year", 11500.0),
         (None, "EUR", "month", None),
         (100, "SEK", "hour", None),  # no exchange rate -> unknown, never guessed
+        (190, "PLN", None, None),  # no period -> unknown, never "per month"
     ],
 )
 def test_monthly_amount(amount, currency, period, expected):
@@ -26,6 +27,88 @@ def test_monthly_amount(amount, currency, period, expected):
 def test_normalize_without_target_currency_keeps_the_amount():
     result = normalize(100, "hour", "USD", None, {})
     assert result["monthly"] == 16800.0 and result["monthly_currency"] == "USD"
+    # Rates without a profile currency do not convert into an unnamed currency.
+    assert normalize(100, "hour", "USD", None, RATES)["monthly"] == 16800.0
+
+
+@pytest.mark.parametrize(
+    ("amounts", "currency", "expected"),
+    [
+        ((190,), "PLN", "hour"),
+        ((150, 190), "PLN", "hour"),
+        ((60, 80), "EUR", "hour"),
+        ((25800,), "PLN", "month"),
+        ((9000, 14000), "EUR", "month"),  # 9000 cannot be a yearly salary, so the range is monthly
+        ((200000,), "PLN", "year"),
+        ((120000,), "USD", "year"),
+        ((15000,), "EUR", None),  # a month or a year: unknown
+        ((500,), "EUR", None),  # a high hourly rate or a day rate: unknown
+        ((60000,), "PLN", None),
+        ((5000,), "XYZ", None),  # unknown currency: no inference
+        ((), "EUR", None),
+    ],
+)
+def test_infer_period_only_when_unambiguous(amounts, currency, expected):
+    from ajs.services.salary import infer_period
+
+    assert infer_period(amounts, currency) == expected
+
+
+def test_offer_without_period_gets_inferred_or_unknown_monthly_values(api):
+    hourly = api.post("/api/offers", {"title": "Contract", "salary_min": 60, "salary_max": 80, "salary_currency": "EUR"})
+    assert hourly["salary_period"] is None and hourly["salary_period_inferred"] == "hour"
+    assert hourly["salary_monthly_max"] == 80 * 168.0
+    unknown = api.post("/api/offers", {"title": "Unclear", "salary_max": 15000, "salary_currency": "EUR"})
+    assert unknown["salary_period_inferred"] is None and unknown["salary_monthly_max"] is None
+    stated = api.patch(f"/api/offers/{unknown['id']}", {"salary_period": "year"})
+    assert stated["salary_period_inferred"] is None and stated["salary_monthly_max"] == 1250.0
+
+
+def test_batch_export_says_whether_the_period_is_known(home, cli, tmp_path):
+    import json
+
+    cli("offers", "add", "--json", "-", stdin=json.dumps([
+        {"title": "A", "salary_max": 15000, "salary_currency": "EUR"},
+        {"title": "B", "salary_max": 80, "salary_currency": "EUR"},
+        {"title": "C", "salary_max": 5000, "salary_currency": "EUR", "salary_period": "month"},
+    ]))
+    exported = cli("eval", "export", "--out", str(tmp_path), "--json").json()
+    batch = json.loads(open(exported["batches"][0]["file"], encoding="utf-8").read())
+    states = {o["title"]: (o["salary"]["period_status"], o["salary"]["monthly_max"]) for o in batch["offers"]}
+    assert states == {"A": ("unknown", None), "B": ("inferred", 80 * 168.0), "C": ("stated", 5000.0)}
+
+
+def test_date_only_deadline_stays_upcoming_on_its_last_day(session):
+    from datetime import datetime, timedelta
+
+    from ajs.models import Offer
+    from ajs.services.upcoming import upcoming
+    from ajs.timeutil import local_tz, parse_datetime
+
+    now = datetime.now(local_tz()).replace(hour=15, minute=0, second=0, microsecond=0)
+    today = now.date().isoformat()
+    session.add(Offer(title="Ends today", deadline_at=parse_datetime(today)))  # date only: the whole day
+    session.add(Offer(title="Ended this morning", deadline_at=parse_datetime(f"{today}T09:00:00")))
+    session.add(Offer(title="Ended yesterday", deadline_at=parse_datetime((now - timedelta(days=1)).date().isoformat())))
+    session.commit()
+    titles = [item["subtitle"] for item in upcoming(session, now=now)["items"] if item["type"] == "deadline"]
+    assert titles == ["Ends today"]
+
+
+def test_draft_is_not_counted_as_sent_and_interview_means_screening(api, iso):
+    from datetime import timedelta
+
+    sent = api.post("/api/offers", {"title": "Interviewing"})
+    app = api.post("/api/applications", {"offer_id": sent["id"], "status": "applied", "applied_at": iso(-timedelta(days=3))})
+    api.post("/api/interviews", {"application_id": app["id"], "scheduled_at": iso(timedelta(days=2)), "kind": "hr"})
+    draft = api.post("/api/offers", {"title": "Back to draft"})
+    moved = api.post("/api/applications", {"offer_id": draft["id"], "status": "applied", "applied_at": iso(-timedelta(days=3))})
+    api.post(f"/api/applications/{moved['id']}/status", {"to_status": "draft"}, status=200)
+    metrics = api.get("/api/metrics")
+    assert metrics["sent"] == 1
+    funnel = {row["stage"]: row["count"] for row in metrics["funnel"]}
+    assert funnel["applied"] == 1 and funnel["screening"] == 1  # the interview counts, status not moved yet
+    assert metrics["applications_with_interview"] == 1
 
 
 def test_offer_salary_follows_profile_currency(api):

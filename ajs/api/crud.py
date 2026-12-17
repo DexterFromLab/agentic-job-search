@@ -5,6 +5,11 @@ POST   /api/<path>            create (through the entity's service function)
 GET    /api/<path>/{id}       read
 PATCH  /api/<path>/{id}       partial update (through the entity's service function)
 DELETE /api/<path>/{id}       delete (only where allowed)
+
+DELETE is off by default. It is allowed only for records whose removal destroys no
+history (tags, flags, research notes, recruiters); offers are archived and applications
+withdrawn instead, because deleting them would cascade away their history, packages,
+approvals and submissions.
 """
 
 from collections.abc import Callable
@@ -57,7 +62,7 @@ class EntitySpec:
     default_order: tuple[str, ...] = ("-id",)
     create: CreateFn | None = None
     update: UpdateFn | None = None
-    allow_delete: bool = True
+    allow_delete: bool = False  # see the module docstring: only records without history
     extra_create: dict[str, tuple[Any, Any]] = field(default_factory=dict)
     extra_read: dict[str, tuple[Any, Any]] = field(default_factory=dict)
 

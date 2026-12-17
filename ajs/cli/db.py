@@ -43,19 +43,13 @@ def run_backup(args: argparse.Namespace) -> int:
 
 
 def run_migrate(args: argparse.Namespace) -> int:
-    from ..config import db_url
-    from ..db import current_revision, head_revision, run_migrations
-    from ..services.maintenance import backup_database
+    from ..db import upgrade_database
 
     paths = get_paths()
     paths.state_dir.mkdir(parents=True, exist_ok=True)
-    before = current_revision(paths.db_file)
-    head = head_revision()
-    backup = None
-    if paths.db_file.is_file() and before is not None and before != head:
-        backup = str(backup_database(paths, label=f"before-{head}"))
-    run_migrations(db_url(paths))
-    after = current_revision(paths.db_file)
-    data = {"ok": True, "before": before, "after": after, "backup": backup}
+    # Backs up first (backups/ajs-<timestamp>-pre-<revision>.db) and refuses a database from a newer version.
+    result = upgrade_database(paths)
+    before, after, backup = result["before"], result["after"], result["backup"]
+    data = {"ok": True, **result}
     emit(args, data, f"Database schema: {before or 'new'} -> {after}" + (f" (backup: {backup})" if backup else "") if before != after else f"Database schema is up to date ({after}).")
     return 0

@@ -5,8 +5,13 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from ._common import add_parser, emit, fail, group, read_json_input, session_scope, table
-from .offers import _parse_sets
+from ._common import add_parser, emit, fail, group, parse_sets, read_json_input, session_scope, table
+
+
+def _parse_sets(pairs: list[str]) -> dict[str, Any]:
+    from ..models import Company
+
+    return parse_sets(pairs, Company)
 
 
 def register(subparsers: Any) -> None:

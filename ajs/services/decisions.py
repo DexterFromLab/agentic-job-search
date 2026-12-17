@@ -10,6 +10,7 @@ from ..models import Decision
 from ..timeutil import now_utc
 from .common import check_choice, get_or_404
 from .errors import Conflict, ServiceError
+from .secret_check import refuse_secrets
 
 
 def add_decision(
@@ -27,6 +28,11 @@ def add_decision(
         raise ServiceError("decision: question is required")
     if options is not None and (not isinstance(options, list) or any(not isinstance(o, str) for o in options)):
         raise ServiceError("decision: options must be a list of texts")
+    refuse_secrets(
+        "decision",
+        {"question": question, "context": context, "options": list(options or []), "recommendation": recommendation,
+         "rationale": rationale},
+    )
     decision = Decision(
         question=question.strip(),
         context=context,
@@ -51,6 +57,7 @@ def resolve_decision(session: Session, decision_id: int, *, answer: str, via: st
         raise Conflict(f"Decision {decision_id} is already {decision.status}")
     if not answer or not answer.strip():
         raise ServiceError("decision: answer is required")
+    refuse_secrets("decision", {"answer": answer})
     decision.status = "answered"
     decision.answer = answer.strip()
     decision.answered_at = now_utc()
@@ -64,6 +71,7 @@ def cancel_decision(session: Session, decision_id: int, *, reason: str | None = 
     decision = get_or_404(session, Decision, decision_id, "Decision")
     if decision.status != "pending":
         raise Conflict(f"Decision {decision_id} is already {decision.status}")
+    refuse_secrets("decision", {"reason": reason})
     decision.status = "cancelled"
     decision.answer = reason
     decision.answered_at = now_utc()

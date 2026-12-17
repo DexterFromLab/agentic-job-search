@@ -15,6 +15,7 @@ from ..models import LocalRule
 from ..timeutil import now_utc
 from .common import check_choice, coerce_datetime, get_or_404, touch
 from .errors import Conflict, ServiceError
+from .secret_check import refuse_secrets
 
 
 def _text(value: str | None, field: str) -> str:
@@ -30,6 +31,7 @@ def add_rule(
     check_choice("rule_origin", origin, "origin")
     if kind is None:
         raise ServiceError("rule: kind is required (preference, policy or lesson)")
+    refuse_secrets("rule", {"text": text, "reason": reason})
     rule = LocalRule(
         kind=kind,
         text=_text(text, "text"),
@@ -57,6 +59,7 @@ def supersede_rule(
         raise Conflict(f"Rule {rule_id} is {old.status}; only active rules can be superseded")
     check_choice("rule_origin", origin, "origin")
     check_choice("rule_kind", kind, "kind")
+    refuse_secrets("rule", {"text": text, "reason": reason})
     new = LocalRule(
         kind=kind or old.kind,
         text=_text(text, "text"),
@@ -78,6 +81,7 @@ def retire_rule(session: Session, rule_id: int, *, reason: str) -> LocalRule:
     if rule.status != "active":
         raise Conflict(f"Rule {rule_id} is already {rule.status}")
     reason = _text(reason, "reason")
+    refuse_secrets("rule", {"reason": reason})
     rule.status = "retired"
     rule.reason = f"{rule.reason}\nRetired: {reason}" if rule.reason else f"Retired: {reason}"
     touch(rule)

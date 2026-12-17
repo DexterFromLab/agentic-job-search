@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Optional
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from pydantic import BaseModel, ConfigDict
 
 from ..labels import LABELS
 from ..services import inbox as inbox_service
+from ..services import offers as offer_service
 from ..services.aggregates import application_full, company_full, offer_full, recruiter_full, search
 from ..services.applications import change_status, get_application
 from ..services.followups import followups_due
@@ -65,6 +67,24 @@ def set_status(application_id: int, body: StatusChange, request: Request, sessio
     session.refresh(app)
     session.refresh(event)
     return {"application": to_dict(app), "event": to_dict(event)}
+
+
+class ArchiveRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    reason: Optional[str] = None
+
+
+@router.post(
+    "/offers/{offer_id}/archive",
+    tags=["Offers"],
+    summary="Archive an offer (offers are never deleted: their history stays)",
+)
+def archive_offer(offer_id: int, body: ArchiveRequest, session: SessionDep) -> dict[str, Any]:
+    offer = offer_service.archive_offer(session, offer_service.get_offer(session, offer_id), reason=body.reason)
+    session.commit()
+    session.refresh(offer)
+    return to_dict(offer)  # type: ignore[return-value]
 
 
 @router.post(

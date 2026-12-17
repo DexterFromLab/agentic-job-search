@@ -129,6 +129,79 @@ def parse_ids(values: Sequence[str] | str | None) -> list[int]:
     return ids
 
 
+_TRUE = {"true", "yes", "y", "on", "1"}
+_FALSE = {"false", "no", "n", "off", "0"}
+
+
+def _column_kind(model: Any, key: str) -> str:
+    """"int", "float", "bool", "json" or "text" for a model column (unknown keys are text)."""
+    from sqlalchemy import types as sa_types
+
+    column = model.__table__.columns.get(key) if model is not None else None  # type: ignore[attr-defined]
+    if column is None:
+        return "text"
+    col_type = column.type
+    base = col_type.impl_instance if isinstance(col_type, sa_types.TypeDecorator) else col_type
+    if isinstance(base, sa_types.Boolean):
+        return "bool"
+    if isinstance(base, sa_types.Integer):
+        return "int"
+    if isinstance(base, (sa_types.Float, sa_types.Numeric)):
+        return "float"
+    if isinstance(base, sa_types.JSON):
+        return "json"
+    return "text"  # strings and datetimes: the service parses dates itself
+
+
+def parse_sets(pairs: Sequence[str], model: Any, *, list_keys: Sequence[str] = ("tags",)) -> dict[str, Any]:
+    """``--set KEY=VALUE`` pairs, typed by the model's column.
+
+    Text columns keep the value exactly as typed: ``country=NO``, ``language=no`` or
+    ``notes=1e3`` stay text (no YAML coercion). Numbers, booleans and lists are parsed
+    only where the column has that type. An empty value clears the field.
+    """
+    import yaml
+
+    data: dict[str, Any] = {}
+    for pair in pairs:
+        if "=" not in pair:
+            fail(f"--set expects KEY=VALUE, got '{pair}'")
+        key, raw = (part.strip() for part in pair.split("=", 1))
+        if not key:
+            fail(f"--set expects KEY=VALUE, got '{pair}'")
+        if not raw:
+            data[key] = None
+            continue
+        kind = "list" if key in list_keys else _column_kind(model, key)
+        if kind == "text":
+            data[key] = raw
+        elif kind == "int":
+            try:
+                data[key] = int(raw)
+            except ValueError:
+                fail(f"--set {key}: expected a whole number, got '{raw}'")
+        elif kind == "float":
+            try:
+                data[key] = float(raw)
+            except ValueError:
+                fail(f"--set {key}: expected a number, got '{raw}'")
+        elif kind == "bool":
+            if raw.lower() not in _TRUE | _FALSE:
+                fail(f"--set {key}: expected true or false, got '{raw}'")
+            data[key] = raw.lower() in _TRUE
+        else:  # list or JSON column: a YAML/JSON flow value, or comma-separated names for lists
+            try:
+                value = yaml.safe_load(raw)
+            except yaml.YAMLError:
+                value = None
+            if kind == "list" and not isinstance(value, list):
+                value = [part.strip() for part in raw.split(",") if part.strip()]
+            if value is None:
+                fail(f"--set {key}: cannot read '{raw}' (use JSON, e.g. [\"a\", \"b\"])")
+            data[key] = value
+    return data
+
+
 def parse_list(value: str | None) -> list[str]:
     return [part.strip() for part in (value or "").split(",") if part.strip()]
 
