@@ -11,7 +11,7 @@ from ajs.db import current_revision, ensure_migrated, head_revision, make_engine
 EXPECTED_TABLES = {
     "tags", "company_tags", "offer_tags", "companies", "careers_snapshots", "offers", "research_notes", "flags",
     "recruiters", "applications", "application_events", "interviews", "cv_versions", "evaluations", "decisions",
-    "local_rules", "session_notes", "mail_messages", "application_packages", "approvals", "submissions",
+    "local_rules", "session_notes", "mail_messages", "application_packages", "approvals", "submissions", "run_log",
 }
 
 
@@ -42,6 +42,30 @@ def test_contract_columns(tmp_path):
     assert columns["interviews"]["duration_min"]["default"] is None
     assert columns["interviews"]["format"]["default"] is None
     assert "group_name" in columns["companies"] and "review_at" in columns["local_rules"]
+    assert "user_exception" in columns["offers"] and "published_at" in columns["research_notes"]
+    assert {"kind", "source", "started_at", "finished_at", "items_seen", "items_new", "note"} <= set(columns["run_log"])
+
+
+def test_upgrade_from_baseline_keeps_data(tmp_path):
+    """A data home created with 0001 is upgraded in place (what `ajs db migrate` does)."""
+    import sqlite3
+
+    from alembic import command
+
+    from ajs.db import _alembic_config
+
+    url = f"sqlite:///{tmp_path / 'old.db'}"
+    command.upgrade(_alembic_config(url), "0001")
+    with sqlite3.connect(tmp_path / "old.db") as connection:
+        connection.execute(
+            "INSERT INTO offers (id, title, source, triage_status, live_status, found_at, created_at, updated_at) "
+            "VALUES (1, 'Robotics Engineer', 'other', 'new', 'unknown', '2026-12-01 10:00:00', '2026-12-01 10:00:00', '2026-12-01 10:00:00')"
+        )
+    run_migrations(url)
+    assert current_revision(tmp_path / "old.db") == head_revision()
+    with sqlite3.connect(tmp_path / "old.db") as connection:
+        assert connection.execute("SELECT title, user_exception FROM offers").fetchall() == [("Robotics Engineer", None)]
+        assert connection.execute("SELECT count(*) FROM run_log").fetchone() == (0,)
 
 
 def test_ensure_migrated_is_idempotent(home):

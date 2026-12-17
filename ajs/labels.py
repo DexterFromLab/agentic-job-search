@@ -201,6 +201,12 @@ LABELS: dict[str, dict[str, str]] = {
         "review": "Review",
         "other": "Other",
     },
+    "run_kind": {
+        "search_scan": "Search for new offers",
+        "mail_check": "Mailbox check",
+        "liveness_check": "Check that postings are still open",
+        "other": "Other",
+    },
     "mail_provider": {
         "gmail": "Gmail",
         "manual": "Entered by hand",

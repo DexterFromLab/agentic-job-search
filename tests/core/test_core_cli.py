@@ -58,3 +58,56 @@ def test_salary_normalize(home, cli):
     missing = cli("salary", "normalize", "--amount", "100", "--currency", "CHF")
     assert missing.code == 1
     assert "fx_rates" in missing.err
+
+
+def test_decision_options_repeatable_or_json(home, cli):
+    repeated = cli("decisions", "add", "--question", "Which CV?", "--option", "Robotics", "--options", "Backend", "--json").json()
+    assert repeated["options"] == ["Robotics", "Backend"]
+    as_json = cli("decisions", "add", "--question", "Apply now?", "--options", '["Yes", "No, wait"]', "--rationale", "deadline", "--entity-type", "offer", "--entity-id", "3", "--json").json()
+    assert as_json["options"] == ["Yes", "No, wait"] and as_json["entity_type"] == "offer" and as_json["entity_id"] == 3
+    assert cli("decisions", "add", "--question", "x", "--options", "[1, 2]").code == 1
+    assert cli("decisions", "add", "--question", "x", "--options", "[broken").code == 1
+
+
+def test_documented_flags(cli, capsys):
+    def help_text(*command):
+        result = cli(*command, "--help")
+        assert result.code == 0
+        return result.out
+
+    assert "--open ITEM" in help_text("session", "note")
+    rules = help_text("rules", "add")
+    assert "--origin" in rules and "--review-at" in rules
+    apps = help_text("apps", "update")
+    assert "--next-action" in apps and "--next-action-at" in apps
+    decisions = help_text("decisions", "add")
+    for flag in ("--question", "--options", "--recommendation", "--rationale", "--entity-type", "--entity-id"):
+        assert flag in decisions
+    assert "user_exception" in help_text("offers", "update")
+    assert "user_exception" in help_text("plan", "build")
+    assert "--provider" in help_text("inbox", "checked")
+    assert "--kind" in help_text("log", "add")
+    assert "drafts/evaluations" in help_text("eval", "export")
+
+
+def test_apps_update_next_action(home, cli):
+    import json
+
+    offer = cli("offers", "add", "--json", "-", stdin=json.dumps({"title": "Role"})).json()["offers"][0]["id"]
+    assert cli("apps", "create", "--offer", str(offer), "--status", "applied").code == 0
+    result = cli("apps", "update", "1", "--next-action", "Follow up", "--next-action-at", "2027-01-05 09:00", "--json")
+    assert result.code == 0, result.err
+    assert result.json()["next_action"] == "Follow up"
+    assert result.json()["next_action_at"] == "2027-01-05T09:00:00+01:00"
+
+
+def test_eval_export_default_goes_to_drafts(home, cli):
+    import json
+
+    from ajs.timeutil import now_local
+
+    cli("offers", "add", "--json", "-", stdin=json.dumps({"title": "Role", "description": "Text"}))
+    data = cli("eval", "export", "--json").json()
+    expected = home.drafts_dir / "evaluations" / f"{now_local():%Y-%m-%d}"
+    assert data["out_dir"] == str(expected)
+    assert (expected / data["batches"][0]["file"].split("/")[-1]).is_file()

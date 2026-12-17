@@ -13,6 +13,7 @@ from fastapi import HTTPException
 from sqlmodel import Session
 
 from ..models import (
+    RunLog,
     Application,
     ApplicationEvent,
     Company,
@@ -262,4 +263,5 @@ ENTITY_SPECS: list[EntitySpec] = [
     EntitySpec(model=LocalRule, path="local-rules", name="LocalRule", title="Local rules", search_fields=("text", "reason"), default_order=("id",), allow_delete=False),
     EntitySpec(model=SessionNote, path="session-notes", name="SessionNote", title="Session notes", search_fields=("summary", "next_steps"), default_order=("-created_at", "-id"), allow_delete=False),
     EntitySpec(model=MailMessage, path="mail-messages", name="MailMessage", title="Recruitment e-mails", search_fields=("subject", "summary", "sender"), default_order=("-recorded_at", "-id"), allow_delete=False),
+    EntitySpec(model=RunLog, path="run-log", name="RunLog", title="Run log", search_fields=("source", "note"), default_order=("-finished_at", "-id"), allow_delete=False),
 ]

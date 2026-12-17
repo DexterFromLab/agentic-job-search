@@ -16,7 +16,7 @@ def test_init_creates_home_outside_repo(tmp_path, monkeypatch, cli):
     data = result.json()
     paths = DataPaths(home)
     assert data["home"] == str(home.resolve())
-    for directory in (paths.profile_dir, paths.cv_sources_dir, paths.state_dir, paths.artifacts_dir, paths.backups_dir, paths.logs_dir, paths.run_dir):
+    for directory in (paths.profile_dir, paths.cv_sources_dir, paths.state_dir, paths.artifacts_dir, paths.drafts_dir, paths.backups_dir, paths.logs_dir, paths.run_dir):
         assert directory.is_dir()
     assert current_revision(paths.db_file) == head_revision()
     assert validate_profile(yaml.safe_load(paths.profile_file.read_text())) == ([], [])

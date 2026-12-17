@@ -64,6 +64,7 @@ def run(args: argparse.Namespace) -> int:
         paths.cv_sources_dir,
         paths.state_dir,
         paths.artifacts_dir,
+        paths.drafts_dir,
         paths.backups_dir,
         paths.logs_dir,
         paths.run_dir,

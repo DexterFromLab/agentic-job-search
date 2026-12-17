@@ -20,7 +20,7 @@ def register(subparsers: Any) -> None:
     export = add_parser(actions, "export", help="write batch files for evaluator subagents")
     export.add_argument("--status", default="new", help="offer triage status(es), comma-separated (default: new)")
     export.add_argument("--batch-size", type=int, default=10)
-    export.add_argument("--out", help="output folder (default: <data home>/artifacts/evaluations)")
+    export.add_argument("--out", help="output folder (default: <data home>/drafts/evaluations/<YYYY-MM-DD>)")
     export.add_argument("--limit", type=int, help="at most this many offers")
     export.add_argument("--include-evaluated", action="store_true", help="also offers that already have an evaluation")
     export.set_defaults(func=run_export)
@@ -63,7 +63,9 @@ def run_export(args: argparse.Namespace) -> int:
     from ..services.evaluations import export_batches
 
     paths = get_paths()
-    out_dir = Path(args.out).expanduser() if args.out else paths.artifacts_dir / "evaluations"
+    from ..timeutil import now_local
+
+    out_dir = Path(args.out).expanduser() if args.out else paths.drafts_dir / "evaluations" / f"{now_local():%Y-%m-%d}"
     with session_scope(commit=False) as session:
         result = export_batches(
             session,

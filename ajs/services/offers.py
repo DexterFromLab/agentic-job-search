@@ -45,7 +45,7 @@ OFFER_FIELDS = {
     "responsibilities", "requirements", "tech_stack", "location", "country", "language", "remote_mode", "timezone",
     "work_hours_note", "contract_type", "salary_min", "salary_max", "salary_currency", "salary_period",
     "salary_basis", "triage_status", "posted_at", "deadline_at", "found_at", "external_id", "live_status",
-    "last_checked_at", "notes",
+    "last_checked_at", "notes", "user_exception",
 }
 # Convenience inputs: company / agency by name, tags by name.
 INPUT_EXTRA = {"company", "agency", "tags"}
@@ -167,6 +167,11 @@ def clean_offer_data(
     high = cleaned["salary_max"] if "salary_max" in cleaned else (existing.salary_max if existing else None)
     if low is not None and high is not None and low > high:
         raise ServiceError("offer: salary_min cannot be greater than salary_max")
+    if "user_exception" in cleaned:
+        value = cleaned["user_exception"]
+        if value is not None and not isinstance(value, str):
+            raise ServiceError("offer: user_exception must be the user's reason as text (empty clears it)")
+        cleaned["user_exception"] = (value or "").strip() or None
     check_timezone(cleaned.get("timezone"))
     for field in DATETIME_FIELDS:
         if field in cleaned:

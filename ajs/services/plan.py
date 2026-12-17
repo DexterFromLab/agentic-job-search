@@ -2,6 +2,16 @@
 
 The plan is a proposal only. It is stored as a JSON file and as a pending decision
 for the user; nothing is applied for until the user answers.
+
+Fit is judged by the evaluator (an LLM reading the whole posting against the profile,
+including ``exclusions``); the plan does not second-guess it with text matching. It
+takes the latest evaluation of each offer and keeps offers that:
+
+* have a grade at least ``policies.min_grade_to_apply`` (never X) and no hard blockers,
+  or that the user explicitly marked as an exception (``offers.user_exception``);
+* are still open: not archived, rejected, expired or a repost of another offer;
+* have no application yet;
+* fit the per-company (or corporate group) limit and the reapply cooldown.
 """
 
 from __future__ import annotations
@@ -16,18 +26,15 @@ from sqlmodel import Session, col, select
 from ..models import Application, Offer
 from ..timeutil import now_local
 from .aggregates import company_name
-from .applications import active_applications_for_company, limit_company
-from .companies import normalize_text
+from .applications import active_applications_for_company, check_reapply_cooldown, limit_company
+from .companies import company_key
 from .decisions import add_decision
+from .errors import PolicyBlocked
 from .evaluations import GRADES, latest_by_offer
 from .profile import company_limit, min_grade
 
 PLAN_GRADES = ("A", "B", "C")
 PLANNABLE_TRIAGE = ("new", "shortlisted")
-
-
-def _offer_text(offer: Offer) -> str:
-    return normalize_text(" ".join(filter(None, [offer.title, offer.description, offer.requirements, offer.responsibilities])))
 
 
 def build_plan(
@@ -44,12 +51,12 @@ def build_plan(
         grades = PLAN_GRADES[: PLAN_GRADES.index(floor) + 1]
     grades = tuple(g for g in grades if g in GRADES and g != "X") or PLAN_GRADES
     limit = company_limit(profile)
-    exclusions = [(e, normalize_text(e)) for e in profile.get("exclusions") or [] if isinstance(e, str) and e.strip()]
     minimum = (profile.get("compensation") or {}).get("minimum_monthly")
     current = latest_by_offer(session)
     with_application: dict[int, str] = {}
     for app in session.exec(select(Application).order_by(col(Application.id))).all():
         with_application[app.offer_id] = app.status
+    exceptions = {o.id: o for o in session.exec(select(Offer).where(col(Offer.user_exception).is_not(None))).all()}
 
     candidates = []
     skipped: list[dict[str, Any]] = []
@@ -57,10 +64,15 @@ def build_plan(
     def skip(offer: Offer, reason: str) -> None:
         skipped.append({"offer_id": offer.id, "title": offer.title, "reason": reason})
 
-    for offer_id, evaluation in current.items():
-        offer = session.get(Offer, offer_id)
-        if offer is None or evaluation.grade not in grades:
+    for offer_id in list(current) + [i for i in exceptions if i not in current]:
+        evaluation = current.get(offer_id)
+        offer = exceptions.get(offer_id) or session.get(Offer, offer_id)
+        if offer is None:
             continue
+        exception = offer.user_exception
+        if not exception:
+            if evaluation is None or evaluation.grade not in grades:
+                continue
         if offer.triage_status not in PLANNABLE_TRIAGE:
             skip(offer, f"offer is {offer.triage_status}")
             continue
@@ -74,34 +86,40 @@ def build_plan(
             status = with_application[offer_id]
             skip(offer, "you withdrew from it before" if status == "withdrawn" else f"already has an application ({status})")
             continue
-        if evaluation.hard_blockers:
+        if not exception and evaluation is not None and evaluation.hard_blockers:
             skip(offer, "hard blocker: " + "; ".join(evaluation.hard_blockers))
             continue
-        text = _offer_text(offer)
-        hit = next((raw for raw, norm in exclusions if norm and norm in text), None)
-        if hit:
-            skip(offer, f"mentions your exclusion '{hit}'")
-            continue
-        if minimum is not None and offer.salary_monthly_max is not None and offer.salary_monthly_max < float(minimum):
-            skip(offer, "pays less than your minimum")
+        try:
+            check_reapply_cooldown(session, offer, profile)
+        except PolicyBlocked:
+            skip(offer, "you applied for the same role at this company recently (policies.reapply_cooldown_days)")
             continue
         candidates.append((evaluation, offer))
 
     order = {g: i for i, g in enumerate(GRADES)}
-    candidates.sort(key=lambda r: (order[r[0].grade], -(r[0].score or 0), -(r[1].salary_monthly_max or 0), r[1].id))
 
-    planned: Counter[int] = Counter()
-    active_cache: dict[int, int] = {}
+    def rank(row: tuple[Any, Offer]) -> tuple:
+        evaluation, offer = row
+        grade_rank = order[evaluation.grade] if evaluation is not None else len(GRADES)
+        return (grade_rank, -((evaluation.score if evaluation else None) or 0), -(offer.salary_monthly_max or 0), offer.id)
+
+    candidates.sort(key=rank)
+
+    planned: Counter[Any] = Counter()
+    active_cache: dict[Any, int] = {}
     items: list[dict[str, Any]] = []
     for evaluation, offer in candidates:
         company = limit_company(session, offer)
         if company is not None and limit is not None:
-            if company.id not in active_cache:
-                active_cache[company.id] = len(active_applications_for_company(session, company.id))  # type: ignore[arg-type]
-            if active_cache[company.id] + planned[company.id] >= limit:  # type: ignore[index]
-                skip(offer, f"company limit ({limit}) reached for {company.name}")
+            # The limit counts the whole corporate group when one is set.
+            key: Any = ("group", company_key(company.group_name)) if company.group_name else company.id
+            if key not in active_cache:
+                active_cache[key] = len(active_applications_for_company(session, company.id))  # type: ignore[arg-type]
+            if active_cache[key] + planned[key] >= limit:
+                who = f"group {company.group_name}" if company.group_name else company.name
+                skip(offer, f"company limit ({limit}) reached for {who}")
                 continue
-            planned[company.id] += 1  # type: ignore[index]
+            planned[key] += 1
         if max_items is not None and len(items) >= max_items:
             skip(offer, "beyond the requested plan size")
             continue
@@ -110,10 +128,14 @@ def build_plan(
                 "offer_id": offer.id,
                 "title": offer.title,
                 "company": company_name(session, offer.company_id) or company_name(session, offer.agency_id),
-                "grade": evaluation.grade,
-                "score": evaluation.score,
-                "cv_track": evaluation.cv_track,
-                "reasons": evaluation.reasons,
+                "grade": evaluation.grade if evaluation else None,
+                "score": evaluation.score if evaluation else None,
+                "cv_track": evaluation.cv_track if evaluation else None,
+                "reasons": evaluation.reasons if evaluation else None,
+                "user_exception": offer.user_exception,
+                "below_minimum": bool(
+                    minimum is not None and offer.salary_monthly_max is not None and offer.salary_monthly_max < float(minimum)
+                ),
                 "salary_monthly_max": offer.salary_monthly_max,
                 "salary_monthly_currency": offer.salary_monthly_currency,
                 "url": offer.url,
@@ -137,7 +159,11 @@ def build_plan(
         path.write_text(json.dumps(plan, ensure_ascii=False, indent=2), encoding="utf-8")
     if create_decision and items:
         lines = [
-            f"- #{i['offer_id']} {i['title']}" + (f" — {i['company']}" if i["company"] else "") + f" (grade {i['grade']})"
+            f"- #{i['offer_id']} {i['title']}"
+            + (f" — {i['company']}" if i["company"] else "")
+            + (f" (grade {i['grade']})" if i["grade"] else "")
+            + (f" [your exception: {i['user_exception']}]" if i["user_exception"] else "")
+            + (" [pays less than your minimum: check the salary basis]" if i["below_minimum"] else "")
             for i in items
         ]
         decision = add_decision(

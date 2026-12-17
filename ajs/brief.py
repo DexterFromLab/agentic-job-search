@@ -277,6 +277,33 @@ def _last_note(conn, now):
     return {"created_at": _parse_dt(rows[0][0]), "summary": rows[0][1], "next_steps": rows[0][2]}
 
 
+RUN_KINDS = (("mail_check", "mail check"), ("search_scan", "search scan"))
+
+
+def _runs(conn, now):
+    """Latest mail check and search scan from ``run_log`` (schema 0002). Missing table: None, silently."""
+    try:
+        rows = conn.execute(
+            "SELECT kind, source, finished_at, items_new FROM run_log r WHERE kind IN ('mail_check', 'search_scan') "
+            "AND id = (SELECT id FROM run_log r2 WHERE r2.kind = r.kind ORDER BY r2.finished_at DESC, r2.id DESC LIMIT 1)"
+        ).fetchall()
+    except sqlite3.Error:
+        return None
+    latest = {}
+    for r in rows:
+        latest[r[0]] = {"source": r[1], "at": _parse_dt(r[2]), "items_new": r[3]}
+    return latest
+
+
+def _age(at, now) -> str:
+    seconds = max((now - at).total_seconds(), 0)
+    if seconds < 3600:
+        return "%d min ago" % max(int(seconds // 60), 1)
+    if seconds < 2 * 86400:
+        return "%d h ago" % int(seconds // 3600)
+    return "%d days ago" % int(seconds // 86400)
+
+
 SECTIONS = (
     ("applications", _applications),
     ("decisions", _decisions),
@@ -285,6 +312,7 @@ SECTIONS = (
     ("interviews", _interviews),
     ("rules", _rules),
     ("last_note", _last_note),
+    ("runs", _runs),
 )
 
 
@@ -440,6 +468,20 @@ def _render_ready(d: dict, q_len: int, rule_len: int, max_rules: int) -> list:
             "Local rules due for review (review date passed): %s."
             % ", ".join("#%s" % i for i in rules["review_due"][:10])
         )
+
+    runs = d.get("runs")
+    if runs is not None:
+        parts = []
+        for kind, label in RUN_KINDS:
+            run = runs.get(kind)
+            if run and run.get("at"):
+                text = "last %s %s" % (label, _age(run["at"], d["generated_at"]))
+                if run.get("source"):
+                    text += " (%s)" % _clip(run["source"], 30)
+                parts.append(text)
+            else:
+                parts.append("no %s recorded yet" % label)
+        lines.append("Routine checks: %s." % "; ".join(parts))
 
     note = d.get("last_note")
     if note:

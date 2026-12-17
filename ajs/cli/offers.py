@@ -36,7 +36,17 @@ def register(subparsers: Any) -> None:
     show.add_argument("id", type=int)
     show.set_defaults(func=run_show)
 
-    update = add_parser(actions, "update", help="change fields: --set key=value ... or --data FILE|-")
+    update = add_parser(
+        actions,
+        "update",
+        help="change fields: --set key=value ... or --data FILE|-",
+        description=(
+            "Change offer fields. Exception the user asked for: --set user_exception='REASON' puts the offer in "
+            "`ajs plan build` even below policies.min_grade_to_apply, with grade X or with hard blockers "
+            "(limits, cooldown and closed postings still apply); record the user's own reason. "
+            "--set user_exception= removes the exception."
+        ),
+    )
     update.add_argument("id", type=int)
     update.add_argument("--set", action="append", default=[], metavar="KEY=VALUE", help="field to change (repeatable)")
     update.add_argument("--data", metavar="FILE|-", help="JSON object with fields to change")
@@ -116,6 +126,13 @@ def run_show(args: argparse.Namespace) -> int:
     return 0
 
 
+# Free-text fields keep the value exactly as typed (no YAML: "yes" stays "yes", "1.0" stays "1.0").
+TEXT_KEYS = {
+    "title", "description", "requirements", "responsibilities", "tech_stack", "location", "notes", "user_exception",
+    "work_hours_note", "url", "external_id", "category", "name", "industry", "group_name", "website", "careers_url",
+}
+
+
 def _parse_sets(pairs: list[str]) -> dict[str, Any]:
     import yaml
 
@@ -124,6 +141,9 @@ def _parse_sets(pairs: list[str]) -> dict[str, Any]:
         if "=" not in pair:
             fail(f"--set expects KEY=VALUE, got '{pair}'")
         key, raw = pair.split("=", 1)
+        if key.strip() in TEXT_KEYS:
+            data[key.strip()] = raw.strip() or None
+            continue
         try:
             value = yaml.safe_load(raw) if raw.strip() else None
         except yaml.YAMLError:

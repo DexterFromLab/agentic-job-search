@@ -40,12 +40,12 @@ def register(subparsers: Any) -> None:
 
     update = add_parser(actions, "update", help="change fields (next action, notes, channel...)")
     update.add_argument("id", type=int)
-    update.add_argument("--next-action")
-    update.add_argument("--next-action-at")
-    update.add_argument("--notes")
-    update.add_argument("--channel")
-    update.add_argument("--cv-version", type=int)
-    update.add_argument("--expected-salary")
+    update.add_argument("--next-action", help="what happens next, e.g. 'Follow up with the recruiter'")
+    update.add_argument("--next-action-at", help="when (ISO date/time; local time when no zone is given)")
+    update.add_argument("--notes", help="free notes (replaces the current notes)")
+    update.add_argument("--channel", help="form, email, recruiter, referral, other")
+    update.add_argument("--cv-version", type=int, help="id of the CV version sent")
+    update.add_argument("--expected-salary", help="salary expectation as stated to the employer")
     update.add_argument("--actor", default="agent", help=ACTOR_HELP)
     update.set_defaults(func=run_update)
 

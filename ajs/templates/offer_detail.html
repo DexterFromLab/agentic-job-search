@@ -64,6 +64,7 @@
     {% else %}
       {{ m.empty("Not evaluated yet. Ask Claude: 'evaluate this offer'.") }}
     {% endif %}
+    {% if o.user_exception %}<p><span class="badge">Your exception</span> {{ o.user_exception }} <small class="muted">(included in plans despite the evaluation)</small></p>{% endif %}
   </article>
 </div>
 

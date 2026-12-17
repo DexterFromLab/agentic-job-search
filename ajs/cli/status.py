@@ -29,7 +29,7 @@ def run(args: argparse.Namespace) -> int:
     brief = _brief_module()
     if brief is not None and (args.brief or not paths.is_initialized()):
         data = brief.build_brief(paths)
-        emit(args, data, lambda: brief.render_brief(data))
+        emit(args, brief.brief_json(data), lambda: brief.render_brief(data))
         return 0
     if not paths.db_file.is_file():
         data = {"state": "not_initialized", "home": str(paths.home)}

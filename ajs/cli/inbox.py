@@ -9,7 +9,7 @@ from ._common import add_parser, emit, group, session_scope, table
 
 
 def register(subparsers: Any) -> None:
-    actions = group(subparsers, "inbox", "recruitment e-mails: record (once per message id), list, seen ids")
+    actions = group(subparsers, "inbox", "recruitment e-mails: record (once per message id), checked, list, seen ids")
     record = add_parser(actions, "record", help="record a classified e-mail; updates the linked application")
     record.add_argument("--message-id", required=True)
     record.add_argument("--kind", required=True, help="rejection, invitation, acknowledgement, question, offer, security, other")
@@ -28,6 +28,13 @@ def register(subparsers: Any) -> None:
     lst.add_argument("--kind")
     lst.add_argument("--app", type=int, dest="application_id")
     lst.set_defaults(func=run_list)
+
+    checked = add_parser(actions, "checked", help="record that the mailbox was checked (also when nothing new arrived)")
+    checked.add_argument("--provider", required=True, help="gmail, manual, other")
+    checked.add_argument("--seen", type=int, dest="items_seen", help="messages looked at")
+    checked.add_argument("--new", type=int, dest="items_new", help="recruitment messages recorded")
+    checked.add_argument("--note")
+    checked.set_defaults(func=run_checked)
 
     seen = add_parser(actions, "seen", help="message and thread ids already recorded (skip them when reading mail)")
     seen.add_argument("--since", help="recorded since (ISO date)")
@@ -65,6 +72,12 @@ def run_record(args: argparse.Namespace) -> int:
 
     emit(args, data, text)
     return 0
+
+
+def run_checked(args: argparse.Namespace) -> int:
+    from .log import record
+
+    return record(args, kind="mail_check", source=args.provider, items_seen=args.items_seen, items_new=args.items_new, note=args.note)
 
 
 def run_list(args: argparse.Namespace) -> int:

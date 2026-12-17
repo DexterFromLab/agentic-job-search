@@ -148,6 +148,8 @@ class Offer(SQLModel, table=True):
     live_status: str = "unknown"
     last_checked_at: Optional[datetime] = None
     notes: Optional[str] = None
+    # The user's reason for planning this offer despite its evaluation (grade, blockers). Null = none.
+    user_exception: Optional[str] = None
     created_at: datetime = Field(default_factory=now_utc)
     updated_at: datetime = Field(default_factory=now_utc)
 
@@ -165,6 +167,7 @@ class ResearchNote(SQLModel, table=True):
     content: str
     source_url: Optional[str] = None
     source_name: Optional[str] = None
+    published_at: Optional[datetime] = None  # publication date of the source, when shown
     reliability: str = "medium"
     collected_at: datetime = Field(default_factory=now_utc)
     created_at: datetime = Field(default_factory=now_utc)
@@ -424,3 +427,18 @@ class SessionNote(SQLModel, table=True):
     summary: str
     next_steps: Optional[str] = None
     open_items: list[str] = Field(default_factory=list, sa_column=Column(JSON, nullable=False))
+
+
+class RunLog(SQLModel, table=True):
+    """Routine checks (search scans, mailbox checks, liveness checks), also when nothing new was found."""
+
+    __tablename__ = "run_log"
+
+    id: Optional[int] = Field(default=None, primary_key=True)
+    kind: str = Field(index=True)  # search_scan / mail_check / liveness_check / other
+    source: Optional[str] = None
+    started_at: datetime = Field(default_factory=now_utc)
+    finished_at: datetime = Field(default_factory=now_utc, index=True)
+    items_seen: Optional[int] = None
+    items_new: Optional[int] = None
+    note: Optional[str] = None

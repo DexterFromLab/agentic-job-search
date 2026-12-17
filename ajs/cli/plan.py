@@ -10,7 +10,18 @@ from ._common import add_parser, emit, get_paths, group, load_profile_for, parse
 
 def register(subparsers: Any) -> None:
     actions = group(subparsers, "plan", "application plan built from evaluations and policies")
-    build = add_parser(actions, "build", help="build a shortlist and ask the user (pending decision)")
+    build = add_parser(
+        actions,
+        "build",
+        help="build a shortlist and ask the user (pending decision)",
+        description=(
+            "Shortlist from the latest evaluations: grade at least policies.min_grade_to_apply (never X), no hard "
+            "blockers, offer still open, no application yet, within the per-company (or group) limit and the "
+            "reapply cooldown. Offers the user marked as an exception (`ajs offers update ID --set "
+            "user_exception='REASON'`) are included regardless of grade and blockers. Profile exclusions are "
+            "judged by the evaluator, not by text matching here."
+        ),
+    )
     build.add_argument("--grades", help="grades to include, e.g. A,B (default: up to policies.min_grade_to_apply)")
     build.add_argument("--max", type=int, dest="max_items", help="at most this many offers")
     build.add_argument("--no-decision", action="store_true", help="only show the plan, do not ask the user")
@@ -38,8 +49,13 @@ def run_build(args: argparse.Namespace) -> int:
         else:
             lines = [f"Plan: {len(plan['items'])} offer(s) (grades {', '.join(plan['grades'])})"]
             lines.append(table(
-                [[i["offer_id"], i["grade"], i["score"], i["title"], i["company"]] for i in plan["items"]],
-                ["offer", "grade", "score", "title", "company"],
+                [
+                    [i["offer_id"], i["grade"], i["score"], i["title"], i["company"],
+                     "; ".join(filter(None, [f"exception: {i['user_exception']}" if i["user_exception"] else None,
+                                             "below your minimum" if i["below_minimum"] else None]))]
+                    for i in plan["items"]
+                ],
+                ["offer", "grade", "score", "title", "company", "note"],
             ))
         if plan["skipped"]:
             lines.append(f"Left out: {len(plan['skipped'])}")
