@@ -1,0 +1,44 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+build/
+dist/
+*.egg-info/
+
+# Private data must live outside the repository (see PRIVACY.md).
+# These patterns are a second line of defence, not the primary storage.
+agentic-job-search-data/
+data/
+artifacts/
+backups/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+browser-profile/
+*cookies*
+.env
+.env.*
+*.pem
+*.key
+id_rsa*
+*.jsonl
+*.log
+
+# Personal Claude Code overrides
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Generated documents (examples are rendered on demand)
+*.pdf
+!templates/**/*.pdf
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Blocks commits that contain secrets, private-data files or personal data.
+# Enable once per clone:  git config core.hooksPath .githooks
+# Optional private denylist (never committed):  git config ajs.denylist /path/outside/repo/denylist.txt
+ROOT="$(git rev-parse --show-toplevel)" || exit 1
+PY="$(command -v python3 || command -v python)"
+if [ -z "$PY" ]; then
+  echo "pre-commit: python3 not found; privacy scan skipped" >&2
+  exit 1
+fi
+exec "$PY" -I "$ROOT/ajs/privacy/scan.py" --staged

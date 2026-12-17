@@ -1,0 +1,45 @@
+[project]
+name = "agentic-job-search"
+version = "0.1.0"
+description = "Your personal AI-powered job search system: a Claude Code workspace with methodology, tools, a local database and a dashboard."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+    "sqlmodel>=0.0.22",
+    "alembic>=1.14",
+    "jinja2>=3.1",
+    "python-multipart>=0.0.12",
+    "markdown-it-py>=3.0",
+    "pyyaml>=6.0",
+    "pypdf>=5.0",
+]
+
+[project.optional-dependencies]
+# Optional browser module (form filling with a human approval gate). Not needed for the core workflow.
+browser = ["playwright>=1.48"]
+
+[project.scripts]
+ajs = "ajs.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.27",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ajs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = [
+    "browser: needs the optional Playwright module and a Chromium build",
+    "latex: needs a LaTeX installation (pdflatex)",
+]
