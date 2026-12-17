@@ -1,0 +1,177 @@
+# Master CV of the fictional persona "Alex Example" (see persona.md), structured from cv.txt.
+# Every name, employer, date and contact detail here is invented. Used by `ajs demo load developer`
+# and `ajs demo load showcase`.
+#
+# Alex confirmed every fact except the Airflow numbers, which are rough estimates ("~10 -> ~2"
+# in the old CV) and stay unconfirmed until Alex checks them. Kubernetes is basic: simple changes to existing
+# Helm charts, never "expert". Go was only a weekend tutorial, so it is not a skill here.
+schema_version: 1
+
+person:
+  name: Alex Example
+  headline: Python Backend Developer
+  location: Warsaw, Poland
+  contacts:
+    email: alex.example@example.com
+    phone: "+00 000 000 001"
+
+summaries:
+  - id: sum-backend-en
+    language: en
+    text: Backend developer with 6 years of experience building Python web services and data pipelines.
+    confirmed: true
+  - id: sum-backend-pl
+    language: pl
+    text: Programista backendu z 6 latami doświadczenia w budowie usług webowych i potoków danych w Pythonie.
+    confirmed: true
+
+experience:
+  - id: exp-brightwater
+    title: Python Backend Developer
+    org: Brightwater Analytics
+    location: Warsaw
+    start: 2022-03
+    end:
+    employment_type: full-time
+    skills: [sk-python, sk-fastapi, sk-django, sk-airflow, sk-docker, sk-pytest, sk-kubernetes, sk-rest]
+    confirmed: true
+    evidence: cv.txt; confirmed by Alex during onboarding
+    translations:
+      pl: {title: Programista Python (backend)}
+    bullets:
+      - id: bw-api
+        text: Built and maintained REST APIs in FastAPI and Django serving internal analytics dashboards.
+        skills: [sk-fastapi, sk-django, sk-rest]
+        confirmed: true
+        translations:
+          pl: {text: Budowa i utrzymanie API REST w FastAPI i Django dla wewnętrznych dashboardów analitycznych.}
+      - id: bw-airflow
+        text: Migrated batch jobs from cron scripts to Airflow; reduced failed nightly runs from about 10 to about 2 per month.
+        skills: [sk-airflow]
+        metrics: ["about 10 -> about 2 failed nightly runs per month (Alex's estimate, not measured)"]
+        confirmed: false
+        evidence: Alex is not sure about the numbers; ask before using them.
+      - id: bw-tests
+        text: Wrote integration tests with pytest and introduced Docker-based local environments.
+        skills: [sk-pytest, sk-docker]
+        confirmed: true
+        translations:
+          pl: {text: Testy integracyjne w pytest oraz lokalne środowiska oparte na Dockerze.}
+      - id: bw-k8s
+        text: Deployed services to a Kubernetes cluster using existing Helm charts (simple configuration changes).
+        skills: [sk-kubernetes]
+        confirmed: true
+        translations:
+          pl: {text: Wdrażanie usług na klaster Kubernetes z użyciem istniejących chartów Helm (proste zmiany konfiguracji).}
+
+  - id: exp-kestrel
+    title: Junior Python Developer
+    org: Kestrel Software House
+    location: Warsaw
+    start: 2019-09
+    end: 2022-02
+    employment_type: full-time
+    skills: [sk-python, sk-django, sk-postgresql, sk-git]
+    confirmed: true
+    translations:
+      pl: {title: Młodszy programista Python}
+    bullets:
+      - id: ks-django
+        text: Developed Django features for e-commerce clients.
+        skills: [sk-django]
+        confirmed: true
+        translations:
+          pl: {text: Rozwój funkcji w Django dla klientów e-commerce.}
+      - id: ks-postgres
+        text: Maintained PostgreSQL schemas and wrote data migration scripts.
+        skills: [sk-postgresql]
+        confirmed: true
+        translations:
+          pl: {text: Utrzymanie schematów PostgreSQL i skrypty migracji danych.}
+      - id: ks-reviews
+        text: Took part in code reviews and in onboarding interns.
+        confirmed: true
+        translations:
+          pl: {text: Udział w code review i wdrażaniu stażystów.}
+
+  - id: exp-larkspur
+    title: Intern
+    org: Larkspur IT Services
+    location: Łódź
+    start: 2019-06
+    end: 2019-08
+    employment_type: internship
+    skills: [sk-python, sk-pandas]
+    confirmed: true
+    translations:
+      pl: {title: Stażysta}
+    bullets:
+      - id: lk-reports
+        text: Automated report generation with Python and pandas.
+        skills: [sk-pandas]
+        confirmed: true
+        translations:
+          pl: {text: Automatyzacja generowania raportów w Pythonie i pandas.}
+
+projects: []
+
+education:
+  - id: edu-bsc
+    degree: BSc
+    field: Computer Science
+    institution: Fictional University of Technology
+    start: 2015
+    end: 2019
+    confirmed: true
+    translations:
+      pl: {field: Informatyka}
+
+certifications: []
+
+skills:
+  - {id: sk-python, name: Python, category: Programming, confirmed: true}
+  - {id: sk-fastapi, name: FastAPI, category: Programming, confirmed: true}
+  - {id: sk-django, name: Django, category: Programming, confirmed: true}
+  - {id: sk-rest, name: REST APIs, category: Programming, aliases: [REST API, REST], confirmed: true}
+  - {id: sk-pandas, name: pandas, category: Programming, confirmed: true}
+  - {id: sk-postgresql, name: PostgreSQL, category: Data, aliases: [Postgres], confirmed: true}
+  - {id: sk-airflow, name: Airflow, category: Data, aliases: [Apache Airflow], confirmed: true}
+  - {id: sk-pytest, name: pytest, category: Tools, confirmed: true}
+  - {id: sk-docker, name: Docker, category: Tools, confirmed: true}
+  - {id: sk-git, name: Git, category: Tools, confirmed: true}
+  - {id: sk-linux, name: Linux, category: Tools, confirmed: true}
+  - id: sk-kubernetes
+    name: Kubernetes
+    category: Tools
+    level: basic
+    confirmed: true
+    evidence: "Alex: 'Kubernetes znam tylko podstawowo' - simple deployments with existing Helm charts"
+
+languages:
+  - id: lang-pl
+    name: Polish
+    level: native
+    confirmed: true
+    translations:
+      pl: {name: polski}
+  - id: lang-en
+    name: English
+    level: B2
+    confirmed: true
+    evidence: B2 certificate; Alex uses English at work every day but does not claim C1
+    translations:
+      pl: {name: angielski}
+
+links:
+  - id: link-github
+    label: GitHub
+    url: github.com/alex-example-dev
+
+footer_notes:
+  - id: note-consent-pl
+    language: pl
+    text: >-
+      Wyrażam zgodę na przetwarzanie moich danych osobowych w celu prowadzenia rekrutacji
+      na stanowisko, na które aplikuję.
+
+do_not_mention: []

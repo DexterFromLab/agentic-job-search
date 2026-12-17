@@ -43,10 +43,10 @@ def test_json_error_output(home, cli):
         result.json()["error"].startswith("Offer 999")
 
 
-def test_demo_is_a_stub(home, cli):
+def test_demo_load_requires_home(home, cli):
     result = cli("demo", "load", "developer")
     assert result.code == 1
-    assert "not available yet" in result.err
+    assert "--home is required" in result.err
 
 
 def test_salary_normalize(home, cli):

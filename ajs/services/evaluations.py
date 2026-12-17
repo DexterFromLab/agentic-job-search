@@ -303,23 +303,11 @@ def candidate_summary(profile: dict[str, Any], master_cv: dict[str, Any] | None)
         "document_languages": (profile.get("candidate") or {}).get("document_languages", []),
     }
     if master_cv:
-        try:  # The CV component may provide a richer, fact-checked summary.
-            from ..cv.schema import candidate_summary as cv_summary  # type: ignore[import-not-found]
+        # Confirmed facts only, without name, contact details or do_not_mention topics.
+        from ..cv.schema import candidate_summary as cv_summary
 
-            summary["experience"] = cv_summary(master_cv)
-        except Exception:
-            summary["experience"] = _generic_cv_summary(master_cv)
+        summary["experience"] = cv_summary(master_cv)
     return summary
-
-
-def _generic_cv_summary(master_cv: dict[str, Any]) -> dict[str, Any]:
-    private = {"name", "email", "phone", "address", "contact", "person", "links", "birth_date"}
-    out: dict[str, Any] = {}
-    for key, value in master_cv.items():
-        if key in private or key == "schema_version":
-            continue
-        out[key] = value
-    return out
 
 
 def export_batches(

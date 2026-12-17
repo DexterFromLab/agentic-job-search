@@ -50,7 +50,17 @@ from . import i18n
 from .claims import ClaimChecker, ClaimContext, Scope, fold
 from .issues import ERROR, INFO, NEEDS_CONFIRMATION, WARNING, Issue, dedupe, has_errors
 from .lexicon import CEFR_RANK
-from .schema import PRESENT, SKILL_LEVELS, MasterCV, PartialDate, localized, parse_date
+from .schema import (
+    PRESENT,
+    SKILL_LEVELS,
+    MasterCV,
+    PartialDate,
+    avoided_mentions,
+    fact_label,
+    is_expired,
+    localized,
+    parse_date,
+)
 
 SPEC_KEYS = {
     "schema_version", "label", "offer_id", "language", "paper", "page_budget", "template", "headline", "summary",
@@ -201,6 +211,14 @@ class _Processor:
             else:
                 self.add(ERROR, "unconfirmed_fact", f"'{fid}' is not confirmed{parent_note}; confirm it in the master CV or set allow_unconfirmed", path, fid)
 
+    def avoided(self, fid: str, path: str) -> bool:
+        """Default selections skip facts that mention a do_not_mention topic."""
+        fact = self.master.fact(fid)
+        hits = avoided_mentions(fact_label(fact), self.master) if fact else []
+        if hits:
+            self.add(INFO, "skipped_do_not_mention", f"'{fid}' left out by default: mentions '{hits[0].phrase}' (do_not_mention)", path, fid)
+        return bool(hits)
+
     def lookup(self, fid: Any, kind: str, path: str):
         if not isinstance(fid, str) or not fid:
             self.add(ERROR, "invalid_type", "expected a fact id", path)
@@ -274,10 +292,10 @@ class _Processor:
         if items is None:
             items = []
             for obj in source:
-                if m.is_confirmed(obj.id):
-                    items.append((obj.id, {"id": obj.id}, f"{key}[{obj.id}]"))
-                else:
+                if not m.is_confirmed(obj.id):
                     self.add(INFO, "skipped_unconfirmed", f"'{obj.id}' left out by default: not confirmed", key, obj.id)
+                elif not self.avoided(obj.id, key):
+                    items.append((obj.id, {"id": obj.id}, f"{key}[{obj.id}]"))
         out: list[ResolvedEntry] = []
         starts = []
         for fid, item, path in items:
@@ -323,16 +341,15 @@ class _Processor:
         return out
 
     def bullets(self, item: dict, parent: Any, entry: ResolvedEntry, path: str) -> None:
-        m = self.master
         lang = self.language
         raw = item.get("bullets")
         if raw is None:
             chosen = []
             for b in parent.bullets:
-                if b.confirmed:
-                    chosen.append((b.id, {"id": b.id}, f"{path}.bullets[{b.id}]"))
-                else:
+                if not b.confirmed:
                     self.add(INFO, "skipped_unconfirmed", f"bullet '{b.id}' left out by default: not confirmed", path, b.id)
+                elif not self.avoided(b.id, path):
+                    chosen.append((b.id, {"id": b.id}, f"{path}.bullets[{b.id}]"))
         elif not isinstance(raw, list):
             self.add(ERROR, "invalid_type", "'bullets' must be a list", f"{path}.bullets", parent.id)
             return
@@ -383,10 +400,10 @@ class _Processor:
         if items is None:
             items = []
             for obj in source:
-                if kind == "link" or m.is_confirmed(obj.id):
-                    items.append((obj.id, {"id": obj.id}, f"{key}[{obj.id}]"))
-                else:
+                if kind != "link" and not m.is_confirmed(obj.id):
                     self.add(INFO, "skipped_unconfirmed", f"'{obj.id}' left out by default: not confirmed", key, obj.id)
+                elif not self.avoided(obj.id, key):
+                    items.append((obj.id, {"id": obj.id}, f"{key}[{obj.id}]"))
         out = []
         for fid, item, path in items:
             fact = self.lookup(fid, kind, path)
@@ -438,9 +455,12 @@ class _Processor:
                     self.add(INFO, "skipped_unconfirmed", f"skill '{s.id}' left out by default: not confirmed", "skills", s.id)
             by_cat: dict[str, list] = {}
             for s in m.skills:
-                if m.is_confirmed(s.id):
+                if m.is_confirmed(s.id) and not self.avoided(s.id, "skills"):
                     by_cat.setdefault(s.category or "", []).append((s.id, f"skills[{s.id}]"))
-            groups = [(cat or None, items, "skills") for cat, items in by_cat.items()]
+            groups = [
+                (localized(m.skill_by_id(items[0][0]), "category", self.language) or None, items, "skills")
+                for items in by_cat.values()
+            ]
         elif not isinstance(raw, list):
             self.add(ERROR, "invalid_type", "'skills' must be a list", "skills")
         elif raw and all(isinstance(g, dict) and "items" in g for g in raw):
@@ -489,7 +509,7 @@ class _Processor:
                 display = localized(s, "name", self.language)
                 if show_levels and level:
                     display = f"{display} ({level})"
-                resolved.append((s.category, display))
+                resolved.append((localized(s, "category", self.language), display))
             if not resolved:
                 continue
             if label is None and raw is not None:
@@ -603,7 +623,10 @@ class _Processor:
             for obj, _item, _path in self.simple("certifications", "certification", {"name": "name", "issuer": "issuer"}, ("date", "expires")):
                 dates = obj.date.display() if isinstance(obj.date, PartialDate) else ""
                 if isinstance(obj.expires, PartialDate):
-                    dates = f"{dates} ({i18n.label(lang, 'expires')} {obj.expires.display()})".strip()
+                    expired = is_expired(obj, self.ctx.today)
+                    dates = f"{dates} ({i18n.label(lang, 'expired' if expired else 'expires')} {obj.expires.display()})".strip()
+                    if expired:
+                        self.add(WARNING, "certificate_expired", f"'{obj.name}' expired in {obj.expires.display()}; it is shown as expired, leave it out if the offer needs a current one", "certifications", obj.id)
                 certifications.append(ResolvedEntry(id=obj.id, title=localized(obj, "name", lang), org=obj.issuer, dates=dates, url=obj.url))
         languages = self.languages() if "languages" in sections else []
         skills = self.skills() if "skills" in sections else []
@@ -640,7 +663,7 @@ class _Processor:
         if offer_id is not None and (isinstance(offer_id, bool) or not isinstance(offer_id, (int, str))):
             self.add(ERROR, "invalid_type", "offer_id must be an integer or text", "offer_id")
 
-        return ResolvedCV(
+        resolved = ResolvedCV(
             language=lang,
             name=p.name,
             headline=headline or "",
@@ -666,6 +689,27 @@ class _Processor:
             spec=spec,
             master_sha256=m.sha256,
         )
+        self.check_do_not_mention(resolved)
+        return resolved
+
+    def check_do_not_mention(self, cv: ResolvedCV) -> None:
+        """Every visible text of the variant, against the master's do_not_mention list."""
+        if not self.master.do_not_mention:
+            return
+        pieces: list[tuple[str, str, str | None]] = [(cv.headline, "headline", None), (cv.summary, "summary", None)]
+        for key in ("experience", "projects", "education", "certifications"):
+            for e in getattr(cv, key):
+                pieces.append((" ".join([e.title, e.org, e.location, e.details]), key, e.id))
+                pieces += [(b, key, bid) for b, bid in zip(e.bullets, e.bullet_ids)]
+        pieces += [(item, "skills", None) for g in cv.skills for item in [g.label, *g.items]]
+        pieces += [(name, "languages", None) for name, _level in cv.languages]
+        pieces += [(f"{label} {url}", "links", None) for label, url in cv.links]
+        pieces.append((cv.footer_note, "footer_note", None))
+        for text, path, fid in pieces:
+            for avoid in avoided_mentions(text or "", self.master):
+                why = f" ({avoid.reason})" if avoid.reason else ""
+                where = f"'{fid}'" if fid else f"the {path.replace('_', ' ')}"
+                self.add(ERROR, "do_not_mention", f"{where} mentions '{avoid.phrase}', which the candidate does not want in any document{why}; leave it out", path, fid)
 
     def summary(self) -> str:
         raw = self.spec.get("summary")

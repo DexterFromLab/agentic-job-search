@@ -6,8 +6,12 @@ professional facts. Every fact has a stable ``id`` and ``confirmed: bool``:
 can talk about it in an interview. Facts extracted by an agent from an old CV
 start as ``false``. Variants reference facts by id and may never add new ones.
 
+``do_not_mention`` lists topics the candidate does not want in any document
+(a former employer, a project, a health matter); variants and the claim audit
+report every mention as an error.
+
 Public API: ``read_master_yaml``, ``build_master``, ``validate_master``,
-``load_master``, ``unconfirmed_facts``.
+``load_master``, ``unconfirmed_facts``, ``candidate_summary``.
 """
 
 from __future__ import annotations
@@ -44,6 +48,7 @@ TOP_LEVEL_KEYS = {
     "languages",
     "links",
     "footer_notes",
+    "do_not_mention",
 }
 
 
@@ -262,6 +267,19 @@ class FooterNote:
 
 
 @dataclass
+class Avoid:
+    """A ``do_not_mention`` entry: a topic that must not appear in any document."""
+
+    phrase: str
+    reason: str = ""
+    aliases: list[str] = field(default_factory=list)
+
+    @property
+    def phrases(self) -> list[str]:
+        return [p for p in (self.phrase, *self.aliases) if p]
+
+
+@dataclass
 class Person:
     name: str = ""
     headline: str = ""
@@ -309,6 +327,7 @@ class MasterCV:
     links: list[Link]
     footer_notes: list[FooterNote]
     raw: dict
+    do_not_mention: list[Avoid] = field(default_factory=list)
     facts: dict[str, Fact] = field(default_factory=dict)
     source_path: Path | None = None
 
@@ -343,9 +362,14 @@ def localized(obj: Any, field_name: str, language: str | None) -> str:
     tr = getattr(obj, "translations", None) or {}
     if lang and isinstance(tr.get(lang), dict):
         alt = tr[lang].get(field_name)
+        if alt is None and field_name in _YAML_NAMES:  # translations may use the YAML key
+            alt = tr[lang].get(_YAML_NAMES[field_name])
         if isinstance(alt, str) and alt.strip():
             return alt.strip()
     return value
+
+
+_YAML_NAMES = {"field_of_study": "field"}
 
 
 def fact_label(fact: Fact) -> str:
@@ -779,6 +803,8 @@ class _Builder:
             self.register(fid, "footer_note", obj, path)
             footer_notes.append(obj)
 
+        do_not_mention = self.avoid_list()
+
         self.resolve_skill_refs(skills)
 
         unconfirmed = sum(
@@ -800,8 +826,39 @@ class _Builder:
             links=links,
             footer_notes=footer_notes,
             raw=self.data,
+            do_not_mention=do_not_mention,
             facts=self.facts,
         )
+
+    def avoid_list(self) -> list[Avoid]:
+        """``do_not_mention``: plain strings or {phrase, reason?, aliases?}."""
+        out: list[Avoid] = []
+        for n, e in enumerate(self.section("do_not_mention")):
+            path = f"do_not_mention[{n}]"
+            if isinstance(e, str):
+                if e.strip():
+                    out.append(Avoid(e.strip()))
+                continue
+            if not isinstance(e, dict):
+                self.add(ERROR, "invalid_type", "entry must be text or {phrase, reason, aliases}", path)
+                continue
+            self.unknown_keys(e, {"phrase", "reason", "aliases"}, path, None)
+            phrase = self.text(e, "phrase", path, required=True)
+            if phrase:
+                out.append(Avoid(phrase, self.text(e, "reason", path), self.str_list(e, "aliases", path, None)))
+        for avoid in out:
+            for fact in self.facts.values():
+                if fact.kind in ("link", "footer_note"):
+                    continue
+                if any(_mentions(fact_label(fact), p) for p in avoid.phrases):
+                    self.add(
+                        INFO,
+                        "do_not_mention_in_master",
+                        f"'{fact.id}' mentions '{avoid.phrase}' (do_not_mention); variants must leave it out",
+                        fact.path,
+                        fact.id,
+                    )
+        return out
 
     def resolve_skill_refs(self, skills: list[Skill]) -> None:
         by_key: dict[str, str] = {}
@@ -860,6 +917,150 @@ def unconfirmed_facts(master: MasterCV) -> list[FactRef]:
         if not master.is_confirmed(fact.id):
             out.append(FactRef(fact.id, fact.kind, fact_label(fact), fact.path, fact.parent_id))
     return out
+
+
+def _fold(text: str) -> str:
+    import unicodedata
+
+    decomposed = unicodedata.normalize("NFKD", text.replace("ł", "l").replace("Ł", "L"))
+    return "".join(ch for ch in decomposed if not unicodedata.combining(ch)).casefold()
+
+
+def _mentions(text: str, phrase: str) -> bool:
+    """Whole-word, case- and accent-insensitive match."""
+    needle = _fold(phrase).strip()
+    return bool(needle) and re.search(r"(?<![\w])" + re.escape(needle) + r"(?![\w])", _fold(text)) is not None
+
+
+def is_expired(cert: Certification, today: _dt.date | None = None) -> bool:
+    """True when the certificate's expiry month (December for a year-only date) has passed."""
+    if not isinstance(cert.expires, PartialDate):
+        return False
+    today = today or _dt.date.today()
+    last = cert.expires.year * 12 + ((cert.expires.month or 12) - 1)
+    return last < today.year * 12 + (today.month - 1)
+
+
+def avoided_mentions(text: str, master: MasterCV) -> list[Avoid]:
+    """``do_not_mention`` entries that ``text`` mentions."""
+    return [a for a in master.do_not_mention if any(_mentions(text, p) for p in a.phrases)]
+
+
+# ------------------------------------------------------------------ evaluator summary
+
+_SUMMARY_LIMIT = 6000
+
+
+def _years_text(months: int) -> str:
+    years = months / 12  # rounded down: an evaluator should never see more than the facts give
+    return str(int(years)) if years >= 2 else f"{int(years * 10) / 10:.1f}".rstrip("0").rstrip(".")
+
+
+def candidate_summary(master_data: dict | MasterCV, *, today: _dt.date | None = None, limit: int = _SUMMARY_LIMIT) -> str:
+    """Compact plain-text summary of the confirmed facts, for offer evaluators.
+
+    No name or contact details, no links, no evidence notes; unconfirmed facts and
+    ``do_not_mention`` topics are left out. Works on a raw mapping (as read from
+    YAML) even when the master CV has validation errors.
+    """
+    if isinstance(master_data, MasterCV):
+        master = master_data
+    elif isinstance(master_data, dict):
+        try:
+            master = build_master(master_data)[0]
+        except MasterCVError:
+            return ""
+    else:
+        return ""
+    today = today or _dt.date.today()
+    ok = master.is_confirmed
+
+    def clean(text: str) -> str:
+        return "" if avoided_mentions(text, master) else " ".join(text.split())
+
+    def dates(start: Any, end: Any) -> str:
+        a = start.display() if isinstance(start, PartialDate) else ""
+        b = "present" if end in (None, PRESENT) else (end.display() if isinstance(end, PartialDate) else "")
+        return f"{a} - {b}" if a else ""
+
+    lines: list[str] = []
+    if master.person.headline and clean(master.person.headline):
+        lines.append(f"Headline: {clean(master.person.headline)}")
+    summary = next((s for s in master.summaries if ok(s.id) and s.language in ("", "en") and clean(s.text)), None)
+    summary = summary or next((s for s in master.summaries if ok(s.id) and clean(s.text)), None)
+    if summary:
+        lines.append(f"Summary: {clean(summary.text)}")
+
+    months: set[int] = set()
+    roles: list[str] = []
+    for e in master.experience:
+        if not ok(e.id):
+            continue
+        months |= months_between(e.start, e.end, today)  # hidden topics still count as experience
+        if not clean(f"{e.title} {e.org}"):
+            continue
+        head = f"- {e.title}, {e.org}"
+        span = dates(e.start, e.end)
+        if span:
+            head += f" ({span})"
+        bullets = [clean(b.text) for b in e.bullets if ok(b.id) and clean(b.text)]
+        roles.append(head + (": " + " | ".join(bullets) if bullets else ""))
+    if roles:
+        total = f" (about {_years_text(len(months))} years in confirmed roles)" if months else ""
+        lines.append(f"Experience{total}:")
+        lines += roles
+
+    projects = []
+    for pr in master.projects:
+        if not ok(pr.id) or not clean(pr.name):
+            continue
+        bullets = [clean(b.text) for b in pr.bullets if ok(b.id) and clean(b.text)]
+        note = f" [{pr.note}]" if pr.note else ""
+        projects.append(f"- {pr.name}{note}" + (": " + " | ".join(bullets) if bullets else ""))
+    if projects:
+        lines.append("Projects:")
+        lines += projects
+
+    education = [
+        f"{e.degree}{', ' + e.field_of_study if e.field_of_study else ''}, {e.institution}"
+        + (f" ({e.end.year})" if isinstance(e.end, PartialDate) else "")
+        for e in master.education
+        if ok(e.id) and clean(f"{e.degree} {e.institution}")
+    ]
+    if education:
+        lines.append("Education: " + "; ".join(education))
+
+    certs = []
+    for c in master.certifications:
+        if not ok(c.id) or not clean(c.name):
+            continue
+        text = c.name + (f" ({c.issuer})" if c.issuer else "")
+        if isinstance(c.date, PartialDate):
+            text += f", {c.date.year}"
+        if isinstance(c.expires, PartialDate):
+            text += f", {'EXPIRED' if is_expired(c, today) else 'valid until'} {c.expires.display()}"
+        certs.append(text)
+    if certs:
+        lines.append("Certifications: " + "; ".join(certs))
+
+    skills = []
+    for sk in master.skills:
+        if not ok(sk.id) or not clean(sk.name):
+            continue
+        extra = [x for x in (sk.level, f"{sk.years:g} years" if sk.years else "") if x]
+        skills.append(sk.name + (f" ({', '.join(extra)})" if extra else ""))
+    if skills:
+        lines.append("Skills: " + ", ".join(skills))
+    langs = [f"{lg.name} {lg.level}" for lg in master.languages if ok(lg.id)]
+    if langs:
+        lines.append("Languages: " + ", ".join(langs))
+    hidden = len(unconfirmed_facts(master))
+    if hidden:
+        lines.append(f"Not shown: {hidden} fact(s) the candidate has not confirmed yet.")
+    text = "\n".join(lines)
+    if len(text) > limit:
+        text = text[: limit - 1].rsplit("\n", 1)[0] + "\n(truncated)"
+    return text
 
 
 def file_sha256(path: str | Path) -> str:

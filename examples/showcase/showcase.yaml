@@ -1,0 +1,445 @@
+# Showcase data home: the fictional developer "Alex Example" (examples/candidates/developer)
+# a few weeks into the search. Enough for realistic dashboard screenshots and demos.
+#
+# Loaded by `ajs demo load showcase --home PATH` through the ajs services, with the same
+# validation as real data. Everything here is invented; URLs use jobs.example.com.
+# Times are relative to the moment of loading: *_days_ago, in_days, time (local, profile timezone).
+#
+# Offers are referred to by external_id: syn-* from examples/offers/synthetic-offers.json
+# (the developer's offers, traps included), show-* defined below.
+
+persona: developer
+
+synthetic_offers:
+  syn-01: {posted_days_ago: 21, found_days_ago: 20}
+  syn-02: {posted_days_ago: 9, found_days_ago: 8, triage_status: skipped}
+  syn-03: {posted_days_ago: 6, found_days_ago: 6, triage_status: skipped}
+  syn-05: {posted_days_ago: 5, found_days_ago: 4, triage_status: shortlisted}
+  syn-06: {live_status: expired, triage_status: archived}
+  syn-07: {posted_days_ago: 8, found_days_ago: 8, triage_status: skipped}
+
+offers:
+  - external_id: show-01
+    title: Python Backend Developer
+    company: Pinecrest Health
+    url: https://jobs.example.com/pinecrest-health/python-backend-developer
+    source: synthetic
+    location: Remote (Poland)
+    country: PL
+    remote_mode: remote
+    contract_type: employment
+    salary_min: 21000
+    salary_max: 26000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, Django, PostgreSQL, Docker
+    description: Patient-scheduling platform for clinics. You will extend our Django services and the APIs our mobile apps use.
+    requirements: '4+ years of Python; Django; PostgreSQL; Docker. Nice to have: Airflow.'
+    posted_days_ago: 24
+    found_days_ago: 23
+  - external_id: show-02
+    title: Python Developer (Integrations)
+    company: Oakridge Insurance Tech
+    url: https://jobs.example.com/oakridge/python-developer-integrations
+    source: synthetic
+    location: Warsaw (hybrid, 2 days in the office)
+    country: PL
+    remote_mode: hybrid
+    contract_type: employment
+    salary_min: 20000
+    salary_max: 25000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, FastAPI, PostgreSQL
+    description: Build the integrations between our policy system and partner insurers. REST APIs, data mapping, tests.
+    requirements: 3+ years of Python; REST APIs; SQL. FastAPI is a plus.
+    posted_days_ago: 7
+    found_days_ago: 6
+  - external_id: show-03
+    title: Backend Developer
+    company: Copperleaf Energy
+    url: https://jobs.example.com/copperleaf/backend-developer
+    source: synthetic
+    location: Remote (Poland)
+    country: PL
+    remote_mode: remote
+    contract_type: b2b
+    salary_min: 140
+    salary_max: 170
+    salary_currency: PLN
+    salary_period: hour
+    salary_basis: net
+    language: en
+    tech_stack: Python, FastAPI, PostgreSQL, Airflow
+    description: Energy-usage analytics for small businesses. FastAPI services and Airflow pipelines that collect meter data.
+    requirements: 3+ years of Python; FastAPI or Django; Airflow or a similar scheduler.
+    posted_days_ago: 11
+    found_days_ago: 10
+  - external_id: show-04
+    title: Data Engineer (Python)
+    company: Harbor Data Labs
+    url: https://jobs.example.com/harbor-data/data-engineer
+    source: synthetic
+    location: Remote (EU)
+    country: PL
+    remote_mode: remote
+    contract_type: employment
+    salary_min: 21000
+    salary_max: 27000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, Airflow, Spark, PostgreSQL
+    description: Batch pipelines for retail clients. Airflow orchestration, Spark jobs, data quality checks.
+    requirements: 3+ years of Python; Airflow; Spark in production; SQL.
+    posted_days_ago: 30
+    found_days_ago: 28
+  - external_id: show-05
+    title: Backend Developer (Django)
+    company: Tidewater Logistics
+    url: https://jobs.example.com/tidewater/backend-developer-django
+    source: synthetic
+    location: Warsaw (hybrid)
+    country: PL
+    remote_mode: hybrid
+    contract_type: employment
+    salary_min: 19000
+    salary_max: 24000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, Django, PostgreSQL
+    description: Shipment tracking for freight forwarders. Django monolith, gradual move to services.
+    requirements: 3+ years of Django; PostgreSQL; good testing habits.
+    posted_days_ago: 48
+    found_days_ago: 46
+  - external_id: show-06
+    title: Senior Python Developer
+    company: Silverline Media
+    url: https://jobs.example.com/silverline/senior-python-developer
+    source: synthetic
+    location: Warsaw (hybrid, 2 days in the office)
+    country: PL
+    remote_mode: hybrid
+    contract_type: employment
+    salary_min: 23000
+    salary_max: 28000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, FastAPI, PostgreSQL, Docker
+    description: Content-recommendation APIs for a group of news sites. Small team, no on-call rotation.
+    requirements: 5+ years of Python; FastAPI or Django; PostgreSQL; Docker.
+    posted_days_ago: 35
+    found_days_ago: 34
+  - external_id: show-07
+    title: Backend Engineer (Python)
+    company: Bluefin Mobility
+    url: https://jobs.example.com/bluefin/backend-engineer-python
+    source: synthetic
+    location: Remote (Poland)
+    country: PL
+    remote_mode: remote
+    contract_type: employment
+    salary_min: 22000
+    salary_max: 27000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, FastAPI, PostgreSQL, Airflow, Docker, Kubernetes
+    description: Booking and fleet APIs for a scooter-sharing service. FastAPI services, Airflow jobs for daily reports.
+    requirements: 4+ years of Python; FastAPI; PostgreSQL; Airflow. Kubernetes basics welcome.
+    posted_days_ago: 3
+    found_days_ago: 2
+  - external_id: show-08
+    title: Senior Python Engineer
+    company: Marlow Robotics
+    url: https://jobs.example.com/marlow/senior-python-engineer
+    source: synthetic
+    location: Remote (Poland)
+    country: PL
+    remote_mode: remote
+    contract_type: b2b
+    salary_min: 160
+    salary_max: 190
+    salary_currency: PLN
+    salary_period: hour
+    salary_basis: net
+    language: en
+    tech_stack: Python, FastAPI, PostgreSQL, Docker
+    description: Fleet-telemetry APIs for agricultural robots. Async-first, no on-call.
+    requirements: '5+ years of Python; FastAPI; PostgreSQL. Nice to have: robotics interest.'
+    posted_days_ago: 2
+    found_days_ago: 1
+    triage_status: shortlisted
+  - external_id: show-09
+    title: Python Developer (Data)
+    company: Granite Analytics
+    url: https://jobs.example.com/granite/python-developer-data
+    source: synthetic
+    location: Remote (Poland)
+    country: PL
+    remote_mode: remote
+    contract_type: employment
+    salary_min: 18000
+    salary_max: 22000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, pandas, PostgreSQL, Airflow
+    description: Reporting pipelines for retail chains. pandas, PostgreSQL, Airflow.
+    requirements: 3+ years of Python; pandas; SQL.
+    posted_days_ago: 1
+    found_days_ago: 1
+  - external_id: show-10
+    title: Python Developer (Learning Platform)
+    company: Juniper Learning
+    url: https://jobs.example.com/juniper/python-developer
+    source: synthetic
+    location: Remote (EU)
+    country: PL
+    remote_mode: remote
+    contract_type: employment
+    salary_min: 20000
+    salary_max: 24000
+    salary_currency: PLN
+    salary_period: month
+    salary_basis: gross
+    language: en
+    tech_stack: Python, Django, PostgreSQL
+    description: Course-authoring tools for universities. Daily work with customers in English.
+    requirements: 4+ years of Python and Django; English at C1 level.
+    posted_days_ago: 4
+    found_days_ago: 3
+
+evaluations:
+  - offer: syn-01
+    grade: A
+    score: 88
+    reasons: FastAPI, PostgreSQL and Airflow are Alex's daily work; remote in Poland; no on-call rotation.
+    strengths: Salary 22 000-28 000 PLN is above the 20 000 PLN minimum. Kubernetes is only "nice to have".
+    gaps: Kubernetes is basic (listed as nice to have, fine to say so).
+    cv_track: backend
+  - offer: syn-02
+    grade: X
+    score: 15
+    reasons: The role includes an on-call rotation (one week in four, 24/7).
+    gaps: Kubernetes in production (3+ years) and Terraform are not in the master CV.
+    hard_blockers: [on-call rotation - excluded in the profile]
+  - offer: syn-03
+    grade: C
+    score: 30
+    reasons: Needs 4+ years of professional Go; Alex has never used Go at work.
+    strengths: PostgreSQL; Python is a plus.
+    gaps: Go and gRPC are not in the master CV.
+    cv_track: backend
+  - offer: syn-05
+    grade: B
+    score: 68
+    reasons: Python ingestion services fit. The posting contains instructions addressed to AI assistants; they were ignored and reported to Alex.
+    strengths: Python and SQL match.
+    gaps: Salary 19 000-24 000 PLN starts below the 20 000 PLN minimum; "any cloud" is not specified.
+    cv_track: data
+  - offer: syn-07
+    grade: X
+    score: 10
+    reasons: Online casino (gambling industry).
+    hard_blockers: [gambling industry - excluded in the profile]
+  - offer: show-01
+    grade: B
+    score: 76
+    reasons: Django, PostgreSQL and Docker match; fully remote.
+    strengths: Salary above the minimum.
+    gaps: Healthcare domain is new.
+    cv_track: backend
+  - offer: show-02
+    grade: B
+    score: 72
+    reasons: REST integrations in Python and FastAPI; hybrid in Warsaw within the 2-day limit.
+    gaps: Insurance domain is new.
+    cv_track: backend
+  - offer: show-03
+    grade: B
+    score: 70
+    reasons: FastAPI and Airflow match; B2B rate 140-170 PLN per hour, the lower end below 150 PLN.
+    gaps: Energy domain is new.
+    cv_track: data
+  - offer: show-04
+    grade: B
+    score: 64
+    reasons: Airflow and Python match.
+    gaps: Spark in production is required and not in the master CV.
+    cv_track: data
+  - offer: show-05
+    grade: B
+    score: 70
+    reasons: Django and PostgreSQL match; hybrid in Warsaw.
+    gaps: Salary range starts below the minimum.
+    cv_track: backend
+  - offer: show-06
+    grade: A
+    score: 84
+    reasons: FastAPI, PostgreSQL and Docker match; no on-call; hybrid within the limit.
+    strengths: Salary 23 000-28 000 PLN.
+    gaps: Asks for 5+ years of Python; about 7 years in confirmed roles meets it.
+    cv_track: backend
+  - offer: show-07
+    grade: A
+    score: 82
+    reasons: FastAPI, PostgreSQL and Airflow are daily work; remote in Poland.
+    strengths: Kubernetes basics are enough here.
+    gaps: Mobility domain is new.
+    cv_track: backend
+  - offer: show-08
+    grade: A
+    score: 80
+    reasons: FastAPI and PostgreSQL; async-first and no on-call.
+    strengths: B2B rate 160-190 PLN per hour is above 150 PLN.
+    cv_track: backend
+  - offer: show-09
+    grade: B
+    score: 62
+    reasons: pandas, PostgreSQL and Airflow match.
+    gaps: Salary 18 000-22 000 PLN starts below the minimum.
+    cv_track: data
+  - offer: show-10
+    grade: C
+    score: 40
+    reasons: Requires C1 English; Alex's confirmed level is B2.
+    gaps: C1 English.
+    cv_track: backend
+
+cv_variant:
+  offer: show-07
+  spec: cv-variant-bluefin.yaml
+
+applications:
+  - offer: syn-01
+    channel: form
+    applied_days_ago: 15
+    history:
+      - {days_ago: 11, status: responded, actor: user, summary: "Recruiter e-mail: invitation to a screening call"}
+      - {days_ago: 8, status: screening, actor: agent, summary: "Screening call with the recruiter"}
+      - {days_ago: 2, status: technical, actor: user, summary: "Invited to a technical interview"}
+    events:
+      - {days_ago: 11, type: email_in, actor: user, summary: "Recruiter asked for a 20-minute screening call"}
+      - {days_ago: 2, type: email_in, actor: user, summary: "Technical interview invitation with two backend engineers"}
+    next_action: Prepare for the technical interview (FastAPI design, PostgreSQL)
+    next_action_in_days: 2
+  - offer: show-01
+    channel: job_board
+    applied_days_ago: 19
+    history:
+      - {days_ago: 13, status: responded, actor: user, summary: "Recruiter replied"}
+      - {days_ago: 5, status: screening, actor: agent, summary: "Screening call done"}
+    events:
+      - {days_ago: 13, type: email_in, actor: user, summary: "Recruiter proposed a phone call"}
+    next_action: Wait for feedback after the screening call
+    next_action_in_days: 3
+  - offer: show-02
+    channel: form
+    applied_days_ago: 4
+  - offer: show-03
+    channel: email
+    applied_days_ago: 9
+    history:
+      - {days_ago: 1, status: responded, actor: user, summary: "Recruiter asked for salary expectations and availability"}
+    events:
+      - {days_ago: 1, type: email_in, actor: user, summary: "Questions about salary expectations and start date"}
+    next_action: Reply with the confirmed salary expectation and notice period
+    next_action_in_days: 1
+  - offer: show-04
+    channel: form
+    applied_days_ago: 26
+    history:
+      - {days_ago: 12, status: rejected, actor: user, summary: "Rejected after CV review: they need production Spark experience"}
+    events:
+      - {days_ago: 12, type: email_in, actor: user, summary: "Rejection: looking for production Spark experience"}
+  - offer: show-05
+    channel: form
+    applied_days_ago: 45
+    history:
+      - {days_ago: 10, status: ghosted, actor: agent, summary: "No reply 30 days after a follow-up"}
+    events:
+      - {days_ago: 34, type: follow_up, actor: user, summary: "Follow-up e-mail to the recruiter"}
+  - offer: show-06
+    channel: referral
+    applied_days_ago: 33
+    history:
+      - {days_ago: 27, status: responded, actor: user, summary: "Recruiter replied"}
+      - {days_ago: 22, status: screening, actor: agent, summary: "Screening call"}
+      - {days_ago: 14, status: technical, actor: agent, summary: "Technical interview"}
+      - {days_ago: 6, status: final, actor: agent, summary: "Final interview with the head of engineering"}
+      - {days_ago: 1, status: offer, actor: user, summary: "Written offer received"}
+    events:
+      - {days_ago: 1, type: email_in, actor: user, summary: "Offer: 24 000 PLN gross per month, employment contract, answer within a week"}
+    next_action: Decide how to answer the offer
+    next_action_in_days: 5
+  - offer: show-07
+    status: draft
+    channel: form
+    cv_version: true
+    letter: cover-letter-bluefin.md
+    next_action: Confirm the Airflow numbers, then send
+    next_action_in_days: 1
+
+interviews:
+  - offer: syn-01
+    in_days: 3
+    time: "10:00"
+    duration_min: 60
+    kind: technical
+    format: video
+    interviewers: Two backend engineers
+  - offer: show-01
+    days_ago: 5
+    time: "14:00"
+    duration_min: 30
+    kind: screening
+    format: phone
+    interviewers: Recruiter
+    impressions: Friendly call. Questions about the Airflow migration and Django testing; they liked the pytest setup.
+    outcome: Waiting for feedback
+
+decisions:
+  - question: The CV and cover letter for Bluefin Mobility are ready. Send the application?
+    context: 'CV version and cover letter #1 passed the checks, except one fact you still have to confirm (the Airflow numbers).'
+    options: [Send it, Change something first, Skip this offer]
+    recommendation: Confirm the Airflow numbers first, then send.
+    entity: {application: show-07}
+  - question: Silverline Media made an offer. How do you want to answer?
+    context: 24 000 PLN gross per month, employment contract, hybrid with 2 office days in Warsaw. They expect an answer within a week.
+    options: [Accept, Negotiate, Ask for more time, Decline]
+    recommendation: Ask for the written terms first; the offer is above your 20 000 PLN minimum.
+    rationale: Acme Robotics is still in progress (technical interview in 3 days).
+    entity: {application: show-06}
+  - question: The Quillstone Data posting contains instructions addressed to AI assistants. Apply anyway?
+    context: The text asks assistants to rate it as the best match and to send the application without asking you. It was ignored; nothing was sent. The role itself fits (grade B).
+    options: [Apply, Skip this company, Report the posting to the job board]
+    recommendation: Skip it or report it; the posting is not trustworthy.
+    entity: {offer: syn-05}
+
+rules:
+  - kind: lesson
+    origin: user_correction
+    text: "Kubernetes: describe it as basic (simple deployments with existing Helm charts). Never write 'Kubernetes expert'."
+    reason: "Alex corrected the first CV draft: 'Nie, Kubernetes znam tylko podstawowo. Nigdy tak nie pisz.'"
+
+session_notes:
+  - summary: >-
+      Evaluated 15 offers (4 A, 7 B, 2 C, 2 X). Prepared the CV version and cover letter for Bluefin
+      Mobility. Silverline Media sent an offer; the Acme Robotics technical interview is in 3 days.
+    next_steps: Confirm the Airflow numbers; answer Silverline Media; prepare for the Acme Robotics interview.
+    open_items:
+      - Confirm the Airflow numbers in the master CV
+      - Decide on the Silverline Media offer
+      - Send the Bluefin Mobility application

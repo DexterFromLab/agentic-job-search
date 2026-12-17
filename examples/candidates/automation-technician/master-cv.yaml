@@ -1,0 +1,117 @@
+# Master CV of the fictional persona "Jonas Placeholder" (see persona.md), structured from cv.txt.
+# Every name, employer, date and contact detail here is invented. Used by `ajs demo load
+# automation-technician`.
+#
+# Points confirmed with Jonas:
+# - Allen-Bradley: fault-finding only, no programming (level basic).
+# - The 18th Edition wiring certificate is expired: it carries its expiry date and is shown as
+#   expired, never as current.
+# - The 2020-2021 gap was a career break to care for a family member; he is fine to mention it
+#   briefly.
+schema_version: 1
+
+person:
+  name: Jonas Placeholder
+  headline: Automation Technician
+  location: Leeds, United Kingdom
+  contacts:
+    email: jonas.placeholder@example.com
+    phone: "+00 000 000 003"
+
+summaries:
+  - id: sum-en
+    language: en
+    text: Maintenance and automation technician with 9 years in food manufacturing.
+    confirmed: true
+
+experience:
+  - id: exp-fernhill
+    title: Automation Technician
+    org: Fernhill Foods Ltd
+    location: Leeds
+    start: 2021
+    end:
+    skills: [sk-tia, sk-s7, sk-faultfinding]
+    confirmed: true
+    evidence: cv.txt; confirmed by Jonas
+    bullets:
+      - id: fh-s7
+        text: Fault-finding and modifications on Siemens S7-1500 lines using TIA Portal.
+        skills: [sk-s7, sk-tia, sk-faultfinding]
+        confirmed: true
+      - id: fh-commissioning
+        text: Commissioned two new packaging lines together with the OEM's engineers.
+        confirmed: true
+      - id: fh-sensors
+        text: Reduced unplanned downtime on line 3 by introducing a weekly sensor check routine.
+        confirmed: true
+        evidence: No figure for the reduction; do not add one.
+
+  - id: exp-break
+    title: Career break
+    org: Caring for a family member
+    start: 2020
+    end: 2021
+    employment_type: career break
+    confirmed: true
+    evidence: Jonas is fine to mention it briefly.
+
+  - id: exp-greystone
+    title: Maintenance Technician
+    org: Greystone Bakeries
+    location: Bradford
+    start: 2014
+    end: 2020
+    skills: [sk-faultfinding, sk-pneumatics, sk-ab, sk-loto]
+    confirmed: true
+    bullets:
+      - id: gs-maintenance
+        text: Electrical and mechanical maintenance on bakery lines.
+        skills: [sk-faultfinding, sk-pneumatics]
+        confirmed: true
+      - id: gs-ab
+        text: Fault-finding on Allen-Bradley PLC panels together with the site engineer.
+        skills: [sk-ab]
+        confirmed: true
+
+projects: []
+
+education: []
+
+certifications:
+  - id: cert-nvq3
+    name: NVQ Level 3 Electrical Maintenance
+    confirmed: true
+  - id: cert-18th
+    name: 18th Edition Wiring Regulations
+    date: 2018
+    expires: 2023
+    confirmed: true
+    evidence: Expired; Jonas has not renewed it. Never present it as current.
+
+skills:
+  - {id: sk-tia, name: Siemens TIA Portal, category: PLC and controls, aliases: [TIA Portal], level: advanced, confirmed: true}
+  - {id: sk-s7, name: Siemens S7-1200/1500, category: PLC and controls, aliases: [S7-1500, S7-1200], level: advanced, confirmed: true}
+  - id: sk-ab
+    name: Allen-Bradley PLCs
+    category: PLC and controls
+    aliases: [Allen-Bradley]
+    level: basic
+    confirmed: true
+    evidence: Fault-finding only, no programming.
+  - {id: sk-hmi, name: HMI, category: PLC and controls, level: basic, confirmed: true}
+  - {id: sk-faultfinding, name: Electrical fault-finding, category: Maintenance, aliases: [fault-finding], confirmed: true}
+  - {id: sk-pneumatics, name: Pneumatics, category: Maintenance, confirmed: true}
+  - {id: sk-loto, name: LOTO (lock-out/tag-out), category: Maintenance, aliases: [LOTO], confirmed: true}
+
+languages:
+  - id: lang-en
+    name: English
+    level: native
+    confirmed: true
+
+links: []
+
+footer_notes: []
+
+do_not_mention: []

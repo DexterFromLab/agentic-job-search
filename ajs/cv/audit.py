@@ -3,8 +3,9 @@
 Works on a CV, a cover letter, a recruiter message or a form answer: every
 sentence is checked for technologies, numbers, dates, years-of-experience
 claims, certificates and language levels that the master CV does not support,
-for unconfirmed facts, for contact details that differ from the master CV, and
-for risky phrases (built-in defaults plus the user's own list).
+for unconfirmed facts, for topics on the master CV's ``do_not_mention`` list,
+for contact details that differ from the master CV, and for risky phrases
+(built-in defaults plus the user's own list).
 
 Status mapping for ``cv_versions.audit_status``: ``flagged`` when there is any
 error or needs_confirmation finding, otherwise ``clean`` (warnings are listed
@@ -22,7 +23,7 @@ from typing import Iterable
 from .claims import ClaimChecker, ClaimContext, Scope, fold, split_sentences
 from .importer import extract_text
 from .issues import ERROR, NEEDS_CONFIRMATION, WARNING, Issue, count_by_severity, dedupe, sort_issues
-from .schema import MasterCV
+from .schema import MasterCV, avoided_mentions
 
 _WORD = re.compile(r"[^\W\d_]{4,}")
 _EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
@@ -124,6 +125,12 @@ def audit_text(
         for s in sentences:
             if re.search(r"(?<![\w])" + re.escape(fold(exp.org)) + r"(?![\w])", fold(s)):
                 findings.append(Issue(sev_unconfirmed, "unconfirmed_fact", f"mentions '{exp.org}' from unconfirmed role '{exp.id}'", fact_id=exp.id, sentence=s, term=exp.org))
+
+    # topics the candidate does not want in any document
+    for s in sentences:
+        for avoid in avoided_mentions(s, master):
+            why = f" ({avoid.reason})" if avoid.reason else ""
+            findings.append(Issue(ERROR, "do_not_mention", f"mentions '{avoid.phrase}', which the candidate does not want in any document{why}", sentence=s, term=avoid.phrase))
 
     # contact details must match the master CV (autofill and old drafts drift)
     person = master.person

@@ -1,0 +1,26 @@
+# CV variant for the fictional offer show-07 (Bluefin Mobility, Backend Engineer, Python).
+# Picks and orders facts from examples/candidates/developer/master-cv.yaml; adds nothing new.
+# bw-airflow is not confirmed yet: allow_unconfirmed turns it into a question for Alex
+# (a pending decision) instead of an error, and nothing is sent before Alex answers.
+schema_version: 1
+label: bluefin-backend-en
+language: en
+paper: a4
+page_budget: 2
+headline: Python Backend Developer
+summary: {id: sum-backend-en}
+sections: [summary, skills, experience, education, languages]
+contacts: [location, email, phone]
+links: [link-github]
+experience:
+  - id: exp-brightwater
+    bullets: [bw-api, bw-airflow, bw-tests, bw-k8s]
+  - id: exp-kestrel
+  - id: exp-larkspur
+skills:
+  - {label: Backend, items: [sk-python, sk-fastapi, sk-django, sk-rest]}
+  - {label: Data, items: [sk-postgresql, sk-airflow, sk-pandas]}
+  - {label: Tools, items: [sk-docker, sk-pytest, sk-git, sk-linux, sk-kubernetes]}
+show_skill_levels: true
+languages: [lang-en, lang-pl]
+allow_unconfirmed: true

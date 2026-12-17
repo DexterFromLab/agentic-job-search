@@ -124,3 +124,11 @@ footer_notes: []
 #  - id: note-consent
 #    language: en
 #    text: ""
+
+# Topics you do not want in any CV, letter or form answer: a former employer, a project,
+# a health matter. Variants and the claim audit report every mention as an error.
+do_not_mention: []
+#  - "Example Corp"
+#  - phrase: "side project X"
+#    reason: "not ready to show"
+#    aliases: ["project X"]

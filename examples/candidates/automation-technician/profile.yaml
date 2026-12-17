@@ -1,0 +1,53 @@
+# Profile of the fictional persona "Jonas Placeholder" (see persona.md). Invented data.
+# Used by `ajs demo load automation-technician`.
+schema_version: 1
+
+candidate:
+  display_name: Jonas Placeholder
+  conversation_language: en
+  document_languages: [en]
+  timezone: Europe/London
+
+market:
+  country: GB
+  cities: [Leeds]                   # on-site roles within about 50 miles
+  work_modes: [onsite]
+  relocation: false
+  sources: []
+
+target:
+  roles: [Automation Engineer, Controls Technician, Maintenance Engineer]
+  seniority: []
+  industries: [food manufacturing, manufacturing]
+  avoid_industries: []
+
+compensation:
+  currency: GBP
+  minimum_monthly: 3500             # £42,000 a year
+  contract_types: [employment]
+  fx_rates: {}
+
+exclusions: []                      # none yet; he mentions night shifts later in the session
+
+policies:
+  autonomy: prepare_only
+  max_open_applications_per_company: 3
+  followup_after_days: 10
+  ghosted_after_days: 30
+  cv_max_pages: 2
+  min_grade_to_apply: B
+  reapply_cooldown_days: 90
+  optional_consents: ask
+
+standard_answers:
+  travel: "Up to 30% travel is fine"
+
+integrations:
+  email: none
+  browser: disabled
+  web_search: enabled
+
+onboarding:
+  completed: true
+  completed_at: null
+  steps_done: [profile, master_cv]

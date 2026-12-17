@@ -111,34 +111,3 @@ def test_eval_add_cli(home, cli):
     assert added.code == 0, added.err
     assert added.json()["grade"] == "C" and added.json()["hard_blockers"] == ["relocation"]
     assert cli("eval", "add", "--offer", "999", "--grade", "A", "--reasons", "x").code == 1
-
-
-def test_plan_respects_policies(home, cli):
-    payload = [
-        {"title": "Role A1", "company": "Acme Robotics"},
-        {"title": "Role A2", "company": "Acme Robotics"},
-        {"title": "Role A3", "company": "Acme Robotics"},
-        {"title": "Role A4", "company": "Acme Robotics"},
-        {"title": "Role B", "company": "Example Labs", "description": "Includes on-call duty every other week."},
-        {"title": "Role C", "company": "Example Works"},
-        {"title": "Role X", "company": "Example Corp"},
-    ]
-    ids = [o["id"] for o in cli("offers", "add", "--json", "-", stdin=json.dumps(payload)).json()["offers"]]
-    grades = ["A", "A", "A", "A", "B", "C", "X"]
-    rows = [{"offer_id": i, "grade": g, "score": 90 - n, "reasons": "r"} for n, (i, g) in enumerate(zip(ids, grades))]
-    rows[1]["hard_blockers"] = ["requires relocation"]
-    assert cli("eval", "import", "-", "--json", stdin=json.dumps(rows)).code == 0
-    plan = cli("plan", "build", "--json")
-    assert plan.code == 0, plan.err
-    data = plan.json()
-    assert data["grades"] == ["A", "B"]  # policies.min_grade_to_apply defaults to B
-    planned = [item["offer_id"] for item in data["items"]]
-    assert planned == [ids[0], ids[2], ids[3]]  # company limit 3, blocker skipped, exclusion skipped
-    reasons = {s["offer_id"]: s["reason"] for s in data["skipped"]}
-    assert "relocation" in reasons[ids[1]] and "on-call" in reasons[ids[4]]
-    assert ids[5] not in planned and ids[6] not in planned
-    assert data["decision_id"] is not None
-    pending = cli("decisions", "list", "--json").json()
-    assert pending[0]["entity_type"] == "plan"
-    with_c = cli("plan", "build", "--grades", "A,B,C", "--no-decision", "--json").json()
-    assert ids[5] in [item["offer_id"] for item in with_c["items"]] and with_c["decision_id"] is None

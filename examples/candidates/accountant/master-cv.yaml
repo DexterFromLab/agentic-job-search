@@ -1,0 +1,154 @@
+# Master CV of the fictional persona "Maria Sample" (see persona.md), structured from her old
+# Polish CV (cv.txt). Every name, employer, date and contact detail here is invented.
+# Used by `ajs demo load accountant`.
+#
+# Open point: the accounting certificate. Maria has to confirm its exact name and year; until
+# she does it stays `confirmed: false` and no document may mention it.
+# English: her old CV says "basic"; she describes it as A2/B1, so A2 is recorded (never inflate).
+schema_version: 1
+
+person:
+  name: Maria Sample
+  headline: Zastępca Głównej Księgowej
+  location: Poznań
+  contacts:
+    email: maria.sample@example.com
+    phone: "+00 000 000 002"
+
+summaries:
+  - id: sum-pl
+    language: pl
+    text: >-
+      Księgowa z 12-letnim doświadczeniem, od 2018 roku zastępca głównej księgowej: księgi
+      rachunkowe spółki i dwóch spółek zależnych, sprawozdania finansowe, CIT i VAT.
+    confirmed: true
+
+experience:
+  - id: exp-northfield
+    title: Zastępca Głównej Księgowej
+    org: Northfield Logistics Sp. z o.o.
+    location: Poznań
+    start: 2018
+    end:
+    confirmed: true
+    evidence: cv.txt; confirmed by Maria
+    translations:
+      en: {title: Deputy Chief Accountant}
+    bullets:
+      - id: nf-books
+        text: Prowadzenie ksiąg rachunkowych spółki i dwóch spółek zależnych.
+        confirmed: true
+        translations:
+          en: {text: Kept the accounting books of the company and its two subsidiaries.}
+      - id: nf-reports
+        text: Sporządzanie sprawozdań finansowych oraz deklaracji CIT i VAT.
+        skills: [sk-reporting]
+        confirmed: true
+        translations:
+          en: {text: Prepared financial statements and CIT and VAT returns.}
+      - id: nf-audit
+        text: Współpraca z biegłym rewidentem podczas badania sprawozdań.
+        confirmed: true
+        translations:
+          en: {text: Worked with the statutory auditor during the audit of the financial statements.}
+      - id: nf-team
+        text: Nadzór nad pracą dwóch księgowych.
+        confirmed: true
+        translations:
+          en: {text: Supervised the work of two accountants.}
+
+  - id: exp-fikcja
+    title: Księgowa
+    org: Biuro Rachunkowe Fikcja
+    location: Poznań
+    start: 2012
+    end: 2018
+    confirmed: true
+    translations:
+      en: {title: Accountant}
+    bullets:
+      - id: bf-clients
+        text: Pełna księgowość dla około 30 klientów (spółki i jednoosobowe działalności gospodarcze).
+        confirmed: true
+        translations:
+          en: {text: Full accounting for about 30 clients (companies and sole traders).}
+      - id: bf-payroll
+        text: Rozliczenia płacowe i deklaracje ZUS.
+        confirmed: true
+        translations:
+          en: {text: Payroll and social-insurance (ZUS) returns.}
+
+projects: []
+
+education:
+  - id: edu-ma
+    degree: Magister ekonomii
+    field: rachunkowość
+    institution: Fikcyjny Uniwersytet Ekonomiczny
+    start: 2007
+    end: 2012
+    confirmed: true
+    translations:
+      en: {degree: MA in Economics, field: Accounting}
+
+certifications:
+  - id: cert-mf
+    name: Certyfikat księgowy Ministerstwa Finansów
+    issuer: Ministerstwo Finansów
+    confirmed: false
+    evidence: Listed in the old CV as "do potwierdzenia"; Maria must confirm the exact name and year.
+
+skills:
+  - id: sk-optima
+    name: Comarch ERP Optima
+    category: Programy
+    aliases: [Optima]
+    confirmed: true
+    translations: {en: {category: Software}}
+  - id: sk-symfonia
+    name: Symfonia
+    category: Programy
+    confirmed: true
+    translations: {en: {category: Software}}
+  - id: sk-excel
+    name: Excel
+    category: Programy
+    confirmed: true
+    evidence: pivot tables (tabele przestawne)
+    translations: {en: {category: Software}}
+  - id: sk-jpk
+    name: JPK
+    category: Rachunkowość
+    confirmed: true
+    translations: {en: {category: Accounting, name: JPK (Polish standard audit file)}}
+  - id: sk-reporting
+    name: Sprawozdawczość finansowa
+    category: Rachunkowość
+    confirmed: true
+    translations: {en: {category: Accounting, name: Financial reporting}}
+
+languages:
+  - id: lang-pl
+    name: polski
+    level: native
+    confirmed: true
+    translations:
+      en: {name: Polish}
+  - id: lang-en
+    name: angielski
+    level: A2
+    confirmed: true
+    evidence: Old CV says "podstawowy"; Maria says A2/B1. A2 recorded.
+    translations:
+      en: {name: English}
+
+links: []
+
+footer_notes:
+  - id: note-consent-pl
+    language: pl
+    text: >-
+      Wyrażam zgodę na przetwarzanie moich danych osobowych w celu prowadzenia rekrutacji
+      na stanowisko, na które aplikuję.
+
+do_not_mention: []

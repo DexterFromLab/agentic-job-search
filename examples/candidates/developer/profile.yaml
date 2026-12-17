@@ -1,0 +1,57 @@
+# Profile of the fictional persona "Alex Example" (see persona.md). Invented data.
+# Used by `ajs demo load developer` and `ajs demo load showcase`.
+schema_version: 1
+
+candidate:
+  display_name: Alex Example
+  conversation_language: pl
+  document_languages: [en, pl]
+  timezone: Europe/Warsaw
+
+market:
+  country: PL
+  cities: [Warsaw]
+  work_modes: [remote, hybrid]      # hybrid: at most 2 office days a week, in Warsaw
+  relocation: false
+  sources: []
+
+target:
+  roles: [Python Backend Developer, Backend Engineer, Data Engineer, Platform Engineer]
+  seniority: [mid, senior]
+  industries: []
+  avoid_industries: [gambling]
+
+compensation:
+  currency: PLN
+  minimum_monthly: 20000            # gross, employment contract; B2B: 150 PLN per hour
+  contract_types: [employment, b2b]
+  fx_rates: {EUR: 4.3, USD: 4.0}
+
+exclusions:
+  - on-call duty ("no on-call, ever")
+  - gambling industry
+
+policies:
+  autonomy: prepare_only
+  max_open_applications_per_company: 3
+  followup_after_days: 10
+  ghosted_after_days: 30
+  cv_max_pages: 2
+  min_grade_to_apply: B
+  reapply_cooldown_days: 90
+  optional_consents: ask
+
+standard_answers:
+  salary_expectation_text: "20 000 PLN gross per month (employment) or 150 PLN per hour (B2B)"
+  notice_period: "1 month"
+  work_authorization: "EU citizen"
+
+integrations:
+  email: manual                     # no Gmail: Alex pastes recruiter e-mails into the chat
+  browser: disabled
+  web_search: enabled
+
+onboarding:
+  completed: true
+  completed_at: null
+  steps_done: [profile, master_cv]

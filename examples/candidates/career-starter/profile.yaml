@@ -1,0 +1,53 @@
+# Profile of the fictional persona "Sam Newcomer" (see persona.md). Invented data.
+# Used by `ajs demo load career-starter`. Sam has no CV yet: the master CV starts empty and is
+# built with Claude from the conversation (nothing is invented, numbers Sam does not know stay out).
+schema_version: 1
+
+candidate:
+  display_name: Sam Newcomer
+  conversation_language: en
+  document_languages: [en]
+  timezone: Europe/Dublin
+
+market:
+  country: IE
+  cities: [Dublin]
+  work_modes: [hybrid, onsite]
+  relocation: false
+  sources: []
+
+target:
+  roles: [Marketing Assistant, Social Media Assistant, Customer Support Associate]
+  seniority: [junior]
+  industries: []
+  avoid_industries: []
+
+compensation:
+  currency: EUR
+  minimum_monthly: 2500             # €30,000 a year
+  contract_types: [employment]
+  fx_rates: {}
+
+exclusions: []
+
+policies:
+  autonomy: prepare_only
+  max_open_applications_per_company: 3
+  followup_after_days: 10
+  ghosted_after_days: 30
+  cv_max_pages: 1
+  min_grade_to_apply: B
+  reapply_cooldown_days: 90
+  optional_consents: ask
+
+standard_answers: {}
+
+integrations:
+  email: none
+  browser: disabled
+  web_search: enabled
+
+onboarding:
+  completed: false
+  completed_at: null
+  steps_done: [profile]
