@@ -1,0 +1,22 @@
+JONAS PLACEHOLDER
+Leeds, United Kingdom · jonas.placeholder@example.com · +00 000 000 003
+
+PROFILE
+Maintenance and automation technician with 9 years in food manufacturing.
+
+EXPERIENCE
+Automation Technician — Fernhill Foods Ltd (fictional), Leeds — 2021 – present
+- Fault-finding and modifications on Siemens S7-1500 lines using TIA Portal.
+- Commissioned two new packaging lines with the OEM's engineers.
+- Reduced unplanned downtime on line 3 by introducing a weekly sensor check routine.
+
+Maintenance Technician — Greystone Bakeries (fictional), Bradford — 2014 – 2020
+- Electrical and mechanical maintenance on bakery lines.
+- Fault-finding on Allen-Bradley PLC panels with the site engineer.
+
+QUALIFICATIONS
+NVQ Level 3 Electrical Maintenance
+18th Edition Wiring Regulations (2016)
+
+SKILLS
+Siemens TIA Portal, S7-1200/1500, HMI basics, electrical fault-finding, pneumatics, LOTO

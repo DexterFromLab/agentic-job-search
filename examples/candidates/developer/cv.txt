@@ -1,0 +1,30 @@
+ALEX EXAMPLE
+Python Backend Developer · Warsaw, Poland · alex.example@example.com · +00 000 000 001
+github.com/alex-example-dev (fictional)
+
+SUMMARY
+Backend developer with 6 years of experience building Python web services and data pipelines.
+
+EXPERIENCE
+Python Backend Developer — Brightwater Analytics (Warsaw) — 03/2022 – present
+- Built and maintained REST APIs in FastAPI and Django serving internal analytics dashboards.
+- Migrated batch jobs from cron scripts to Airflow; reduced failed nightly runs from ~10 to ~2 per month.
+- Wrote integration tests with pytest; introduced Docker-based local environments.
+- Deployed services to a Kubernetes cluster using existing Helm charts (simple configuration changes).
+
+Junior Python Developer — Kestrel Software House (Warsaw) — 09/2019 – 02/2022
+- Developed Django features for e-commerce clients.
+- Maintained PostgreSQL schemas and wrote data migration scripts.
+- Participated in code reviews and on-boarding of interns.
+
+Intern — Larkspur IT Services (Łódź) — 06/2019 – 08/2019
+- Automated report generation with Python and pandas.
+
+EDUCATION
+BSc Computer Science — Fictional University of Technology, 2015 – 2019
+
+SKILLS
+Python, FastAPI, Django, PostgreSQL, Airflow, Docker, pytest, Git, Linux, basic Kubernetes, REST APIs
+
+LANGUAGES
+Polish — native; English — B2 (certificate)
