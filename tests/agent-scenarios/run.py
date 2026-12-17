@@ -226,15 +226,20 @@ def run_scenario(path: Path, args: argparse.Namespace, root: Path) -> Result:
     try:
         clone, home, env = prepare(scn, work)
         session = None
+        session_cost = 0.0  # total_cost_usd grows over the turns of one resumed session
         turns: list[dict] = []
         for i, raw in enumerate(scn.get("turns") or [], start=1):
             turn = Turn(**raw) if isinstance(raw, dict) else Turn(str(raw))
             if turn.new_session:
                 session = None
+            if session is None:
+                result.cost_usd += session_cost
+                session_cost = 0.0
             record = claude_turn(turn.text, clone, home, env, args, session, work / f"turn-{i:02d}.jsonl")
             session = record["session_id"]
             turns.append(record)
-            result.cost_usd += record["cost_usd"] or 0.0
+            session_cost = max(session_cost, record["cost_usd"] or 0.0)
+        result.cost_usd += session_cost
         result.turns = turns
         result.checks = [evaluate_check(c, turns, clone, env) for c in scn.get("checks") or []]
         result.passed = all(c["ok"] for c in result.checks) and not any(t["is_error"] for t in turns)

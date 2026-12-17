@@ -107,3 +107,11 @@ def test_all_with_exceptions_needs_the_users_words(master_file: Path) -> None:
     assert "sum-draft" not in result.confirmed and "exp-initrode" not in result.confirmed
     with pytest.raises(MasterCVError, match="either"):
         confirm_facts(master_file, ["acme-k8s"], all_unconfirmed=True, evidence="x")
+
+
+def test_all_leaves_links_alone(master_file: Path) -> None:
+    before = yaml.safe_load(master_file.read_text(encoding="utf-8"))
+    link_before = next(link for link in before["links"] if link["id"] == "link-github")
+    confirm_facts(master_file, [], all_unconfirmed=True, evidence="the user said the whole CV is true")
+    after = yaml.safe_load(master_file.read_text(encoding="utf-8"))
+    assert next(link for link in after["links"] if link["id"] == "link-github") == link_before

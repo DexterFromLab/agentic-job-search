@@ -146,11 +146,11 @@ def confirm_facts(
                 fid = parent_of.get(fid)
             return False
 
-        def is_confirmed(node: yaml.MappingNode) -> bool:
-            current = _pair(node, "confirmed")
-            return current is not None and isinstance(current[1], yaml.ScalarNode) and current[1].value.lower() == "true"
+        # The schema decides what is a fact to confirm (links and footer notes are not).
+        from .schema import load_master, unconfirmed_facts
 
-        wanted = [fid for node, fid, _p in nodes if not is_confirmed(node) and not excluded(fid)]
+        open_ids = {ref.id for ref in unconfirmed_facts(load_master(p))}
+        wanted = [fid for _node, fid, _p in nodes if fid in open_ids and not excluded(fid)]
         if not wanted:
             return ConfirmResult()
     elif not wanted:
