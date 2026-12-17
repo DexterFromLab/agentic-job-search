@@ -24,7 +24,7 @@ from .api.crud import build_router
 from .api.entities import ENTITY_SPECS
 from .api.routes import router as api_router
 from .config import APP_DIR, DEFAULT_PORT, HOST, DataPaths, current_paths, db_url
-from .db import make_engine, run_migrations
+from .db import ensure_migrated, make_engine, run_migrations
 from .services.errors import ServiceError
 from .services.profile import load_profile
 from .timeutil import configure_timezone
@@ -63,7 +63,10 @@ def create_app(paths: DataPaths | None = None, *, url: str | None = None) -> Fas
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        run_migrations(database_url)
+        if url is None:
+            ensure_migrated(paths)  # backup, upgrade and recompute derived values, as the CLI does
+        else:
+            run_migrations(database_url)
         configure_timezone((load_profile(paths).get("candidate") or {}).get("timezone"))
         app.state.engine = make_engine(database_url)
         yield

@@ -234,7 +234,7 @@ evaluations:
     score: 15
     reasons: The role includes an on-call rotation (one week in four, 24/7).
     gaps: Kubernetes in production (3+ years) and Terraform are not in the master CV.
-    hard_blockers: [on-call rotation - excluded in the profile]
+    hard_blockers: ['on-call (your exclusion): "You will join the on-call rotation (one week in four, 24/7)"']
   - offer: syn-03
     grade: C
     score: 30
@@ -253,7 +253,7 @@ evaluations:
     grade: X
     score: 10
     reasons: Online casino (gambling industry).
-    hard_blockers: [gambling industry - excluded in the profile]
+    hard_blockers: ['gambling industry (your exclusion): "Build real-time betting features for our online casino."']
   - offer: show-01
     grade: B
     score: 76

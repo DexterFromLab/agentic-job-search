@@ -125,6 +125,18 @@ def _lines(items: list[str], prefix: str = "  - ") -> str:
 # --------------------------------------------------------------------------- prepare / status
 
 
+_DASHBOARD_DOWN = (
+    "The dashboard is not running, so the approval link does not open yet: "
+    "start it with `uv run ajs dashboard start` before you give the user the link."
+)
+
+
+def _dashboard(paths: Any) -> dict[str, Any]:
+    from ..brief import _dashboard_state
+
+    return _dashboard_state(paths)
+
+
 def run_prepare(args: argparse.Namespace) -> int:
     from ..services.packages import prepare_package
     from ..services.profile import load_profile
@@ -137,6 +149,7 @@ def run_prepare(args: argparse.Namespace) -> int:
             session, paths, args.app, cv_version_id=args.cv_version, letter_path=args.letter,
             answers_path=args.answers, target_url=args.target_url, profile=profile,
         ).to_dict()
+    result["dashboard"] = _dashboard(paths)
 
     def text() -> str:
         head = (f"Package #{result['number']} for application {args.app} is unchanged ({result['short_hash']})."
@@ -144,6 +157,8 @@ def run_prepare(args: argparse.Namespace) -> int:
                 f"Package #{result['number']} for application {args.app} sealed ({result['short_hash']}).")
         out = [head, f"Form: {result['target_url']}",
                f"The user approves it in the dashboard (only they can): {result['approval_url']}"]
+        if not result["dashboard"]["running"]:
+            out.append(_DASHBOARD_DOWN)
         if result["warnings"]:
             out += ["Show the user these points before they approve:", _lines(result["warnings"])]
         return "\n".join(out)
@@ -159,6 +174,7 @@ def run_status(args: argparse.Namespace) -> int:
     require_initialized(paths)
     with session_scope(commit=False) as session:
         state = application_state(session, paths, args.app)
+    state["dashboard"] = _dashboard(paths)
 
     def text() -> str:
         offer = state["offer"] or {}
@@ -173,6 +189,8 @@ def run_status(args: argparse.Namespace) -> int:
                 out.append(f"Approval {a['id']} ({a['scope']}): {'usable' if a['usable'] else a['problem']}")
             if pkg["warnings"]:
                 out += ["Warnings:", _lines(pkg["warnings"])]
+            if not state["dashboard"]["running"] and not any(a["usable"] for a in state["approvals"]):
+                out.append(_DASHBOARD_DOWN)
         else:
             out.append("No package yet.")
         for s in state["submissions"]:

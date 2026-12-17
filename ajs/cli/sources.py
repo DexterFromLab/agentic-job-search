@@ -109,6 +109,8 @@ def run_list(args: argparse.Namespace) -> int:
             lines.append(f"  board token: {row['board_token']}")
             lines.append(f"  endpoint:    {row['endpoint']}")
             lines.append(f"  regions: {row['regions']}; salary: {row['salary']}; description: {row['description']}")
+            if row.get("note"):
+                lines.append(f"  note: {row['note']}")
         lines += [
             "",
             "Other sources (employer pages, national boards, alerts, networks): see sources/README.md.",

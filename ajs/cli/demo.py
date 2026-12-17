@@ -35,8 +35,8 @@ def register(subparsers: Any) -> None:
     load.add_argument("name", choices=NAMES, help="example candidate, or showcase (dashboard with a full history)")
     load.add_argument("--home", help="new empty folder outside any git repository, e.g. /tmp/ajs-demo")
     load.add_argument("--force", action="store_true", help="replace a demo home created earlier by `ajs demo load`")
-    load.add_argument("--engine", choices=("auto", "latex", "html"), default="auto",
-                      help="CV rendering for showcase (auto: PDF when pdflatex is installed)")
+    load.add_argument("--engine", choices=("auto", "latex", "browser", "html"), default="auto",
+                      help="CV rendering for showcase (auto: LaTeX, else the browser module, else HTML only)")
     load.set_defaults(func=run_load)
 
 
