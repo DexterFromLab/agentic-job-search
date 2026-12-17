@@ -87,6 +87,7 @@ def test_unknown_engine_and_template(resolved, tmp_path):
 
 def test_auto_falls_back_to_html_without_pdflatex(resolved, tmp_path, monkeypatch):
     monkeypatch.setattr("ajs.cv.render.shutil.which", lambda name: None)
+    monkeypatch.setattr("ajs.cv.pdf.browser_available", lambda: False)
     result = render_cv(resolved, tmp_path, engine="auto")
     assert result.engine == "html" and "pdf" not in result.files
     assert any("pdflatex not found" in w for w in result.warnings)
@@ -119,11 +120,12 @@ def test_pdf_render_polish(spec, master, today, tmp_path):
 
 @pytest.mark.latex
 @LATEX
-def test_latex_rejects_unsupported_script(spec, master, today, tmp_path):
+def test_latex_rejects_unsupported_script(spec, master, today, tmp_path, monkeypatch):
     spec["summary"] = "Инженер."
     cv = resolve_variant(spec, master, today=today)
     with pytest.raises(LatexError):
         render_cv(cv, tmp_path, engine="latex")
+    monkeypatch.setattr("ajs.cv.pdf.browser_available", lambda: False)
     result = render_cv(cv, tmp_path, engine="auto")
     assert "pdf" not in result.files and result.warnings
 

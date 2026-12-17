@@ -7,6 +7,7 @@ Typical flow::
     ajs cv show --unconfirmed             # facts the user still has to confirm
     ajs cv variant --offer 12 --spec drafts/cv-12.yaml
     ajs cv render 3                       # artifacts/cv/3/: cv.pdf, cv.html, cv.txt, ...
+    ajs cv attach-pdf 3 ~/Downloads/cv.pdf  # no LaTeX / browser module: the user printed cv.html to PDF
     ajs cv ats-check 3
     ajs cv audit 3 | --file sent.pdf | --letter APP | --sent
     ajs cv letter --app 7 --text drafts/letter-7.md
@@ -59,9 +60,25 @@ def register(subparsers: Any) -> None:
 
     ren = add_parser(actions, "render", help="render a CV version into artifacts/cv/<id>/ (ATS check and audit included)")
     ren.add_argument("version", type=int)
-    ren.add_argument("--engine", choices=("auto", "latex", "html"), default="auto",
-                     help="auto: PDF when pdflatex is installed, else HTML; latex: PDF required; html: HTML only")
+    ren.add_argument("--engine", choices=("auto", "latex", "browser", "html"), default="auto",
+                     help="auto: PDF with LaTeX when pdflatex is installed, else with the browser module (headless "
+                          "Chromium) when installed, else HTML only; latex, browser: PDF with that engine, required; "
+                          "html: HTML only")
     ren.set_defaults(func=run_render)
+
+    att = add_parser(
+        actions,
+        "attach-pdf",
+        help="register a PDF the user saved from the HTML CV (browser: Print → Save as PDF); ATS check and audit included",
+        description="For users without LaTeX or the browser module: the user opens artifacts/cv/<id>/cv.html in their "
+                    "browser, prints it with 'Save as PDF' and gives the file. It is copied to artifacts/cv/<id>/cv.pdf "
+                    "when it is a PDF whose text matches the CV (page headers and footers are tolerated). "
+                    "Exit 1: not a PDF or the wrong file; exit 2: the version was sent, is locked or is in a sealed "
+                    "package (create a new version).",
+    )
+    att.add_argument("version", type=int)
+    att.add_argument("file", help="the PDF file the user saved")
+    att.set_defaults(func=run_attach_pdf)
 
     ats = add_parser(actions, "ats-check", help="check that the PDF reads well in applicant tracking systems")
     ats.add_argument("version", type=int)
@@ -264,13 +281,14 @@ def run_list(args: argparse.Namespace) -> int:
 
 
 def run_render(args: argparse.Namespace) -> int:
-    from ..services.documents import render_version
+    from ..services.documents import no_pdf_message, render_version
 
     paths = _paths()
     with session_scope() as session:
         result = render_version(session, paths, args.version, engine=args.engine)
         version = to_dict(result["version"])
-        data = {"ok": True, **result, "version": version}
+        no_pdf = None if "pdf" in result["render"]["files"] else no_pdf_message(result["version"])
+        data = {"ok": True, **result, "version": version, "no_pdf": no_pdf}
 
     def text() -> str:
         render = data["render"]
@@ -288,6 +306,36 @@ def run_render(args: argparse.Namespace) -> int:
         lines += _findings_text(audit["findings"])
         if data["master_changed"]:
             lines.append("Note: the master CV changed since this version was created; it was checked again.")
+        if no_pdf:
+            lines.append(no_pdf)
+        return "\n".join(lines)
+
+    emit(args, data, text)
+    return 0
+
+
+def run_attach_pdf(args: argparse.Namespace) -> int:
+    from ..services.documents import attach_pdf
+
+    paths = _paths()
+    with session_scope() as session:
+        result = attach_pdf(session, paths, args.version, args.file)
+        version = to_dict(result["version"])
+        data = {"ok": True, **result, "version": version}
+
+    def text() -> str:
+        pdf, match = data["pdf"], data["match"]
+        lines = [
+            f"CV version {version['id']}: PDF attached as {pdf['path']} ({pdf['page_count']} page(s), sha256 {pdf['sha256'][:12]}...)",
+            f"  text matches the HTML CV: {match['matched']} of {match['reference_words']} words",
+        ]
+        lines += [f"  warning: {w}" for w in data["warnings"]]
+        ats = data["ats"]
+        lines.append(f"ATS check: {ats['status']}")
+        lines += [f"  - {c['status']}: {c['name']}: {c['detail']}" for c in ats["checks"] if c["status"] != "pass"]
+        audit = data["audit"]
+        lines.append(f"Claim audit: {audit['status']} ({_counts(audit['counts'])})")
+        lines += _findings_text(audit["findings"])
         return "\n".join(lines)
 
     emit(args, data, text)

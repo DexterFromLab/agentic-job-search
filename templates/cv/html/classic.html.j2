@@ -1,5 +1,8 @@
 {# Classic CV as a standalone HTML page: one column, real text, standard headings.
-   Always available (no LaTeX needed): open it in a browser and print to PDF.
+   Always available (no LaTeX needed): `ajs cv render --engine browser` prints it with
+   headless Chromium, or the user opens it in a browser, Print -> Save as PDF (headers and
+   footers off), and registers the file with `ajs cv attach-pdf`. Page size and margins
+   come from @page, so the browser's "Default" margins and Chromium's page.pdf() agree.
    Autoescaping is on; |markup only turns **bold** into <strong> after escaping. #}
 <!DOCTYPE html>
 <html lang="{{ language }}">
@@ -29,7 +32,14 @@
   li { margin: 0 0 1.5pt; }
   p { margin: 0 0 3pt; }
   .footer-note { font-size: 7.5pt; color: var(--muted); margin-top: 14pt; }
-  @media print { main { padding: 0; max-width: none; } a { color: inherit; } }
+  @media print {
+    html, body { background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    main { padding: 0; max-width: none; }
+    a { color: inherit; }
+    header { break-after: avoid; }
+    h2 { break-after: avoid-page; }
+    p, li { orphans: 2; widows: 2; }
+  }
 </style>
 </head>
 <body>

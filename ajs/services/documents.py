@@ -2,8 +2,9 @@
 
 Files live in the data home and are written only here:
 
-- ``artifacts/cv/<cv_version_id>/``: cv.pdf (LaTeX), cv.html, cv.txt, spec.json,
-  ats.json (when there is a PDF) and audit.json;
+- ``artifacts/cv/<cv_version_id>/``: cv.pdf (LaTeX, the browser module, or a PDF the
+  user printed and attached), cv.html, cv.txt, spec.json, ats.json (when there is a
+  PDF), attach.json (an attached PDF: where it came from) and audit.json;
 - ``artifacts/letters/<application_id>/<n>/``: letter.md, letter.html, letter.txt,
   body.md (the text as written), audit.json and meta.json.
 
@@ -14,8 +15,10 @@ lock). Each letter render gets a new number, so a letter is never overwritten.
 
 Sending locks a document (``locked_at``): a locked CV version, or one attached to
 an application that was already sent, is never re-rendered; a change needs a new
-version. The audit of a sent document is evidence of what was checked at the time,
-so re-checks against a newer master CV (:func:`recheck_sent`) are reported, not stored.
+version. A PDF is attached (:func:`attach_pdf`) only to a version that is not locked,
+not sent and not in a current sealed package. The audit of a sent document is evidence
+of what was checked at the time, so re-checks against a newer master CV
+(:func:`recheck_sent`) are reported, not stored.
 
 Facts that are not confirmed yet never pass silently: a variant that uses them (with
 ``allow_unconfirmed: true``) or a letter whose audit finds them creates a pending
@@ -27,7 +30,9 @@ Services never commit; the caller owns the transaction.
 from __future__ import annotations
 
 import datetime as _dt
+import hashlib
 import json
+import os
 import re
 import shutil
 from pathlib import Path
@@ -38,9 +43,11 @@ from sqlmodel import Session, col, select
 from ..cv import i18n
 from ..cv.ats import check_pdf
 from ..cv.audit import AuditReport, audit_file, audit_resolved, audit_text
-from ..cv.importer import ImportError_, import_cv
+from ..cv.importer import ImportError_, extract_pdf_text, html_to_text, import_cv
 from ..cv.issues import ERROR, NEEDS_CONFIRMATION, Issue, count_by_severity, has_errors
-from ..cv.render import LatexError, RenderError, render_cover_letter, render_cv
+from ..cv.pdf import BrowserPdfError, compare_words, looks_like_pdf
+from ..cv.render import ENGINES as RENDER_ENGINES
+from ..cv.render import PDF_FILE, LatexError, RenderError, render_cover_letter, render_cv, render_html
 from ..cv.schema import (
     MasterCV,
     MasterCVError,
@@ -58,11 +65,11 @@ from ..timeutil import now_utc, to_local
 from .applications import NOT_SENT_STATUSES, add_event
 from .common import check_actor, get_or_404
 from .decisions import add_decision
-from .errors import Conflict, NotFound, ServiceError
+from .errors import Conflict, NotFound, PolicyBlocked, ServiceError
 
 CV_DIR = "cv"
 LETTERS_DIR = "letters"
-ENGINES = ("auto", "latex", "html")
+ENGINES = RENDER_ENGINES
 
 
 # ------------------------------------------------------------------------ helpers
@@ -393,6 +400,11 @@ def render_version(
         result = render_cv(resolved, out_dir, engine=engine)
     except LatexError as exc:
         raise ServiceError(f"PDF rendering failed: {exc}", details=(exc.log_tail or "").splitlines()[-15:]) from exc
+    except BrowserPdfError as exc:
+        raise ServiceError(
+            f"PDF printing with the browser module failed: {exc}. "
+            f"The HTML CV is in {out_dir / 'cv.html'}; `ajs cv render {version.id} --engine html` keeps it without a PDF."
+        ) from exc
     except RenderError as exc:
         raise ServiceError(f"Rendering failed: {exc}") from exc
     master_changed = bool(version.master_sha256) and version.master_sha256 != master.sha256
@@ -459,7 +471,7 @@ def ats_check_version(session: Session, paths: DataPaths, version_id: int, *, to
 
     version = get_version(session, version_id)
     if not version.pdf_path or not Path(version.pdf_path).is_file():
-        raise ServiceError(f"CV version {version_id} has no PDF; render it with --engine latex (needs pdflatex).")
+        raise ServiceError(no_pdf_message(version))
     resolved = None
     try:  # headings and key facts come from the variant; without it the generic checks still run
         resolved = resolve_variant(version.spec_json or {}, load_master_cv(paths), today=today)
@@ -473,6 +485,179 @@ def ats_check_version(session: Session, paths: DataPaths, version_id: int, *, to
         session.add(version)
         session.flush()
     return {"version": version, "ats": data}
+
+
+def no_pdf_message(version: CvVersion) -> str:
+    """What to do when a CV version has no PDF: the three real ways to get one."""
+    vid = version.id
+    html = version.html_path if version.html_path and Path(version.html_path).is_file() else None
+    where = f"the HTML CV ({html})" if html else f"the HTML CV (render it first: `ajs cv render {vid} --engine html`)"
+    return (
+        f"CV version {vid} has no PDF, and application forms need one. Ways to get it: "
+        f"install LaTeX and run `ajs cv render {vid}`; or install the browser module "
+        f"(`uv sync --extra browser` and `uv run playwright install chromium`) and run `ajs cv render {vid}`; "
+        f"or open {where} in your browser, choose Print → Save as PDF, and run `ajs cv attach-pdf {vid} FILE`."
+    )
+
+
+def _check_attachable(session: Session, version: CvVersion) -> None:
+    """A PDF replaces what a version shows; refuse once it was sent, locked or sealed in a package."""
+    from .packages import short_hash
+
+    if version.locked_at is not None:
+        raise PolicyBlocked(
+            f"CV version {version.id} is locked (sent {to_local(version.locked_at):%Y-%m-%d}); its PDF stays as it was "
+            "sent. Create a new version (`ajs cv variant`), render it and attach the PDF to that one."
+        )
+    sent = sent_applications(session, version.id)  # type: ignore[arg-type]
+    if sent:
+        ids = ", ".join(str(a.id) for a in sent)
+        raise PolicyBlocked(
+            f"CV version {version.id} was already sent (application {ids}); its PDF stays as it was sent. "
+            "Create a new version and attach the PDF to that one."
+        )
+    sealed = session.exec(
+        select(ApplicationPackage).where(
+            ApplicationPackage.cv_version_id == version.id, col(ApplicationPackage.superseded_at).is_(None)
+        )
+    ).all()
+    if sealed:
+        names = ", ".join(f"package {p.id} of application {p.application_id} ({short_hash(p.package_hash)})" for p in sealed)
+        raise PolicyBlocked(
+            f"CV version {version.id} is in a sealed application package ({names}); changing its PDF would no longer "
+            "match what the user reviews and approves. Create a new version (`ajs cv variant`), render it, attach "
+            "the PDF to that one and prepare a new package."
+        )
+
+
+def attach_pdf(
+    session: Session,
+    paths: DataPaths,
+    version_id: int,
+    file: str | Path,
+    *,
+    today: _dt.date | None = None,
+) -> dict[str, Any]:
+    """Register a PDF the user printed from the version's HTML CV (browser: Print → Save as PDF).
+
+    The file must be a PDF whose text matches the CV (page headers and footers added by
+    the browser do not make it "the wrong file", but one that shows the local file path is
+    refused with instructions to print again without them); it is copied to
+    ``artifacts/cv/<id>/cv.pdf`` and becomes
+    the version's primary file (sha256, page count). The ATS check and the claim audit
+    run on it exactly as after rendering. Wrong file or not a PDF: ServiceError (exit 1);
+    locked, sent or in a current sealed package: PolicyBlocked (exit 2).
+    """
+    version = get_version(session, version_id)
+    _check_attachable(session, version)
+    source = Path(file).expanduser()
+    if not source.is_file():
+        raise NotFound(f"File not found: {source}")
+    if not looks_like_pdf(source):
+        raise ServiceError(
+            f"{source.name} is not a PDF. In the browser choose Print, then 'Save as PDF' as the printer, "
+            "and give the saved .pdf file."
+        )
+    out_dir = cv_dir(paths, version.id)  # type: ignore[arg-type]
+    html_path = Path(version.html_path) if version.html_path else out_dir / "cv.html"
+    if not html_path.is_file():
+        raise ServiceError(
+            f"CV version {version.id} has no HTML CV to compare the PDF with; render it first "
+            f"(`ajs cv render {version.id} --engine html`), print that file to PDF, then attach it."
+        )
+    master = load_master_cv(paths)
+    resolved = _resolve(version, master, today)
+    expected_text = html_to_text(render_html(resolved))
+    shown_text = html_to_text(html_path.read_text(encoding="utf-8", errors="replace"))
+    stale = compare_words(expected_text, shown_text, pages=1)
+    if stale.missing or stale.extra:
+        raise ServiceError(
+            f"The HTML CV of version {version.id} is out of date (the master CV changed after it was rendered). "
+            f"Render it again (`ajs cv render {version.id} --engine html`), print the new file to PDF and attach that.",
+            details=[f"differs in: {', '.join((stale.missing + stale.extra)[:15])}"],
+        )
+
+    data = source.read_bytes()  # read once: what is checked is what is stored
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tmp = out_dir / f".{PDF_FILE}.attach"
+    tmp.write_bytes(data)
+    text, _extractor, pages, read_warnings = extract_pdf_text(tmp)
+    if pages is None:
+        tmp.unlink(missing_ok=True)
+        raise ServiceError(f"{source.name} cannot be read as a PDF: {'; '.join(read_warnings) or 'damaged file'}")
+    match = compare_words(expected_text, text, pages=pages)
+    if not match.ok and match.problem == "no_text":
+        tmp.unlink(missing_ok=True)
+        raise ServiceError(f"{source.name} has no readable text: {match.reason}.")
+    if not match.ok:
+        tmp.unlink(missing_ok=True)
+        details = [match.reason]
+        if match.missing:
+            details.append("CV words missing from the PDF: " + " ".join(match.missing[:15]))
+        if match.extra:
+            details.append("PDF words not in the CV: " + " ".join(match.extra[:15]))
+        raise ServiceError(
+            f"{source.name} does not look like CV version {version.id} ({version.label}): probably the wrong file. "
+            f"Open {html_path} in the browser, Print → Save as PDF, and attach that file.",
+            details=details,
+        )
+    if match.browser_header_footer:
+        tmp.unlink(missing_ok=True)
+        raise ServiceError(
+            f"{source.name} is CV version {version.id}, but the browser printed its header and footer on the pages "
+            "(date, title and the local file path file:///…/cv.html). Employers would see that path, and the extra "
+            "text fails the ATS check. Print again with headers and footers switched off, then attach the new file.",
+            details=[
+                "in the print dialog open 'More settings' (Chrome, Edge, Firefox) or 'Show Details' (Safari) "
+                "and untick 'Headers and footers'",
+            ],
+        )
+    pdf_path = out_dir / PDF_FILE
+    os.replace(tmp, pdf_path)
+    sha = hashlib.sha256(data).hexdigest()
+    for stale_file in ("ats.json", "latex.log", "cv.tex"):
+        (out_dir / stale_file).unlink(missing_ok=True)
+
+    warnings: list[str] = []
+    if match.missing:
+        warnings.append(f"{len(match.missing)} word(s) of the CV were not found in the PDF text: " + " ".join(match.missing[:10]))
+    master_changed = bool(version.master_sha256) and version.master_sha256 != master.sha256
+    version.pdf_path = str(pdf_path)
+    version.html_path = str(html_path)
+    version.sha256 = sha
+    version.page_count = pages
+    version.master_sha256 = master.sha256
+    report = check_pdf(pdf_path, resolved)
+    ats = report.to_dict()
+    ats.pop("text", None)
+    _write_json(out_dir / "ats.json", ats)
+    version.ats_ok = report.ok
+    if resolved.page_budget and pages > resolved.page_budget:
+        warnings.append(f"{pages} pages, budget {resolved.page_budget} (advisory: shorten the selection, never the font)")
+    audit, audited = _audit_cv(version, master, today)
+    record = _audit_record(audit, master, audited)
+    _write_json(out_dir / "audit.json", record)
+    version.audit_json = record
+    version.audit_status = audit.status
+    attach_record = {
+        "source_name": source.name,
+        "sha256": sha,
+        "pages": pages,
+        "attached_at": now_utc().isoformat(),
+        "text_match": match.to_dict(),
+    }
+    _write_json(out_dir / "attach.json", attach_record)
+    session.add(version)
+    session.flush()
+    return {
+        "version": version,
+        "pdf": {"path": str(pdf_path), "sha256": sha, "page_count": pages, "source": str(source)},
+        "match": match.to_dict(),
+        "warnings": warnings,
+        "ats": ats,
+        "audit": record,
+        "master_changed": master_changed,
+    }
 
 
 def lock_version(session: Session, version_id: int, *, at: _dt.datetime | None = None) -> CvVersion:

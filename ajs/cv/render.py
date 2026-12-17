@@ -1,12 +1,14 @@
-"""Render a resolved CV to PDF (LaTeX, optional), HTML (always) and plain text (always).
+"""Render a resolved CV to PDF (optional), HTML (always) and plain text (always).
 
-LaTeX is optional for users: ``engine="auto"`` uses pdflatex when it is on PATH
-and otherwise produces HTML only (print it to PDF from a browser). pdflatex runs
-in a temporary directory, without shell escape, with a timeout; failures are
-reported with the relevant part of the log.
+A PDF comes from LaTeX or from the optional browser module; both are optional for
+users. ``engine="auto"`` tries pdflatex when it is on PATH, then the browser module
+(headless Chromium prints cv.html, see :mod:`ajs.cv.pdf`), and otherwise produces
+HTML only: the user prints it to PDF in their own browser and registers the file with
+``ajs cv attach-pdf``. pdflatex runs in a temporary directory, without shell escape,
+with a timeout; failures are reported with the relevant part of the log.
 
-Output directory layout (``artifacts/cv/<cv_version_id>/``): cv.pdf (LaTeX
-only), cv.html, cv.txt, spec.json.
+Output directory layout (``artifacts/cv/<cv_version_id>/``): cv.pdf (when a PDF
+engine worked or a PDF was attached), cv.html, cv.txt, spec.json.
 """
 
 from __future__ import annotations
@@ -32,7 +34,8 @@ from . import i18n
 from .variant import ResolvedCV
 
 TEMPLATES_DIR = REPO_ROOT / "templates" / "cv"
-ENGINES = ("auto", "latex", "html")
+ENGINES = ("auto", "latex", "browser", "html")
+PDF_FILE = "cv.pdf"
 
 
 class RenderError(RuntimeError):
@@ -49,7 +52,7 @@ class LatexError(RenderError):
 @dataclass
 class RenderResult:
     out_dir: Path
-    engine: str  # "latex" when a PDF was produced, else "html"
+    engine: str  # "latex" or "browser" when a PDF was produced, else "html"
     files: dict[str, Path] = field(default_factory=dict)  # pdf|html|txt|spec
     sha256: dict[str, str] = field(default_factory=dict)
     page_count: int | None = None
@@ -347,10 +350,11 @@ def render_cv(
     timeout: float = 90,
     keep_tex: bool = False,
 ) -> RenderResult:
-    """Write cv.html, cv.txt, spec.json and (LaTeX available) cv.pdf into ``out_dir``.
+    """Write cv.html, cv.txt, spec.json and (a PDF engine available) cv.pdf into ``out_dir``.
 
-    engine: ``auto`` (PDF when pdflatex exists, otherwise HTML only), ``latex``
-    (PDF required: raises LatexError when it cannot be produced) or ``html``.
+    engine: ``auto`` (PDF from LaTeX, else from the browser module, else HTML only),
+    ``latex`` (raises LatexError when the PDF cannot be produced), ``browser`` (raises
+    BrowserPdfError) or ``html``.
     """
     if engine not in ENGINES:
         raise RenderError(f"unknown engine '{engine}' (use {', '.join(ENGINES)})")
@@ -366,12 +370,11 @@ def render_cv(
     result.files["txt"] = out / "cv.txt"
     result.sha256["txt"] = _write(result.files["txt"], txt.encode("utf-8"))
 
-    for stale in ("cv.pdf", "cv.tex", "latex.log"):
+    for stale in (PDF_FILE, "cv.tex", "latex.log"):
         (out / stale).unlink(missing_ok=True)
 
+    pdf_bytes: bytes | None = None
     want_latex = engine == "latex" or (engine == "auto" and latex_available())
-    if engine == "auto" and not want_latex:
-        result.warnings.append("pdflatex not found: produced HTML only (open cv.html and print to PDF)")
     if want_latex:
         try:
             source = render_latex_source(cv, template_dir=template_dir)
@@ -379,24 +382,46 @@ def render_cv(
             if bad:
                 raise LatexError(
                     "characters not supported by the pdflatex template: " + " ".join(repr(c) for c in bad[:10])
-                    + " (use engine='html' for this language/script)"
+                    + " (use engine='html' or 'browser' for this language/script)"
                 )
             if keep_tex:
                 _write(out / "cv.tex", source.encode("utf-8"))
             pdf_bytes, _log = compile_latex(source, timeout=timeout)
+            result.engine = "latex"
         except LatexError as exc:
             if engine == "latex":
                 if exc.log_tail:
                     (out / "latex.log").write_text(exc.log_tail, encoding="utf-8")
                 raise
-            result.warnings.append(f"PDF not produced, HTML only: {str(exc).splitlines()[0]}")
-        else:
-            result.files["pdf"] = out / "cv.pdf"
-            result.sha256["pdf"] = _write(result.files["pdf"], pdf_bytes)
-            result.page_count = pdf_page_count(result.files["pdf"])
-            result.engine = "latex"
-            if cv.page_budget and result.page_count and result.page_count > cv.page_budget:
-                result.warnings.append(f"{result.page_count} pages, budget {cv.page_budget} (advisory: shorten the selection, never the font)")
+            result.warnings.append(f"LaTeX PDF not produced: {str(exc).splitlines()[0]}")
+
+    from . import pdf as _pdf
+
+    want_browser = engine == "browser" or (engine == "auto" and pdf_bytes is None and _pdf.browser_available())
+    if want_browser:
+        try:
+            pdf_bytes = _pdf.print_html_to_pdf(result.files["html"], paper=cv.paper, timeout=timeout)
+            result.engine = "browser"
+        except _pdf.BrowserPdfError as exc:
+            if engine == "browser":
+                raise
+            result.warnings.append(f"browser PDF not produced: {exc}")
+
+    if engine == "auto" and pdf_bytes is None:
+        missing = [] if want_latex else ["pdflatex not found"]
+        if not want_browser:
+            missing.append("browser module not installed")
+        result.warnings.append(
+            ("; ".join(missing) + ": " if missing else "")
+            + "produced HTML only (print cv.html to PDF in a browser and register it with `ajs cv attach-pdf`)"
+        )
+
+    if pdf_bytes is not None:
+        result.files["pdf"] = out / PDF_FILE
+        result.sha256["pdf"] = _write(result.files["pdf"], pdf_bytes)
+        result.page_count = pdf_page_count(result.files["pdf"])
+        if cv.page_budget and result.page_count and result.page_count > cv.page_budget:
+            result.warnings.append(f"{result.page_count} pages, budget {cv.page_budget} (advisory: shorten the selection, never the font)")
 
     resolved = cv.to_dict()
     resolved.pop("spec", None)

@@ -587,10 +587,9 @@ def prepare_package(
 
     # CV: the rendered PDF, unchanged since it was rendered.
     if not cv.pdf_path:
-        raise ServiceError(
-            f"CV version {cv.id} has no PDF. Application forms need a PDF: render it with LaTeX "
-            "(`ajs cv render VERSION --engine latex`) or save the HTML version as PDF and register it."
-        )
+        from .documents import no_pdf_message
+
+        raise ServiceError(no_pdf_message(cv))
     cv_source = Path(cv.pdf_path).expanduser()
     if not cv_source.is_file():
         raise ServiceError(f"The PDF of CV version {cv.id} is missing: {cv_source}")
