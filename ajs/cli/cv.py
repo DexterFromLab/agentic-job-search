@@ -36,6 +36,17 @@ def register(subparsers: Any) -> None:
     show.add_argument("--unconfirmed", action="store_true", help="only facts the user has not confirmed yet")
     show.set_defaults(func=run_show)
 
+    con = add_parser(
+        actions,
+        "confirm",
+        help="mark master CV facts as confirmed by the user (only the confirmed flag and evidence change)",
+        description="Run only after the user said these facts are true and they can talk about them in an interview.",
+    )
+    con.add_argument("ids", nargs="+", metavar="ID", help="fact ids from `ajs cv show --unconfirmed`")
+    con.add_argument("--children", action="store_true", help="also confirm the bullets of the given roles and projects")
+    con.add_argument("--evidence", help='how it was confirmed, e.g. "confirmed by the user in chat on 2026-01-15"')
+    con.set_defaults(func=run_confirm)
+
     var = add_parser(actions, "variant", help="validate a variant spec against the master CV and store it as a CV version")
     var.add_argument("--offer", type=int, help="offer the CV is for (without it: a base version)")
     var.add_argument("--spec", required=True, help="variant spec, YAML or JSON (- = standard input)")
@@ -172,6 +183,35 @@ def run_show(args: argparse.Namespace) -> int:
         if data["errors"]:
             out += f"\nThe master CV has {data['errors']} error(s): run `ajs cv validate`."
         return out
+
+    emit(args, data, text)
+    return 0
+
+
+def run_confirm(args: argparse.Namespace) -> int:
+    from ..cv.confirm import confirm_facts
+    from ..cv.schema import MasterCVError
+
+    paths = _paths()
+    try:
+        result = confirm_facts(
+            paths.master_cv_file, args.ids, evidence=args.evidence, children=args.children, backups_dir=paths.backups_dir
+        )
+    except MasterCVError as exc:
+        fail(str(exc))
+    data = result.as_dict()
+
+    def text() -> str:
+        lines = []
+        if result.confirmed:
+            lines.append("Confirmed: " + ", ".join(result.confirmed))
+        if result.already:
+            lines.append("Already confirmed: " + ", ".join(result.already))
+        remaining = master_facts(paths, unconfirmed_only=True)["facts"]
+        lines.append(f"Still unconfirmed: {len(remaining)} (see `ajs cv show --unconfirmed`)." if remaining else "Every fact is confirmed.")
+        return "\n".join(lines)
+
+    from ..services.documents import master_facts
 
     emit(args, data, text)
     return 0

@@ -29,7 +29,7 @@ A variant may select, order, shorten and reword confirmed facts. It may not chan
 The master CV is not everything the candidate knows. When they tell you something true that is not in it:
 
 - Use it in conversation and interview preparation, marked as candidate-confirmed.
-- Offer to add it to the master CV; add it only with their yes, with `confirmed: true` and evidence "stated by the candidate on <date>".
+- Offer to add it to the master CV; add it only with their yes (Edit the YAML for the new fact, then `uv run ajs cv confirm ID --evidence "stated by the candidate on <date>"`).
 - Never mark it "to correct" just because the CV does not contain it.
 
 The rule against inflation restrains you, not the candidate's own knowledge.

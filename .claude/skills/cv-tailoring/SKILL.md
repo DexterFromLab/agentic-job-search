@@ -77,7 +77,7 @@ It changes nothing and returns JSON; save it to `<data home>/drafts/audits/<V>.f
 
 - No LaTeX: `uv run ajs cv render VERSION --engine html`; mention it once.
 - No evaluation for the offer: read the offer yourself and pick the summary that fits; consider grading it first (`job-evaluation`).
-- Important facts unconfirmed: ask the user about those specific facts now, in one short message.
+- Important facts unconfirmed: ask the user about those specific facts now, in one short message; record each yes with `uv run ajs cv confirm ID… --evidence "…"`.
 - Render or check commands fail with an error you cannot fix by changing the spec: report the exact error to the user in plain words and stop; do not edit generated files by hand.
 
 ## Record in state
