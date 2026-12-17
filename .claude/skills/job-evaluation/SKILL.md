@@ -19,7 +19,7 @@ Decide, offer by offer, whether it is worth the candidate's time, and say why in
 ## Preconditions
 
 - Profile complete (`target`, `market`, `exclusions`, `compensation`) and the master CV has confirmed facts (`uv run ajs cv show --unconfirmed` lists little or nothing important).
-- Offers are in the database. Check liveness first: `uv run ajs offers check-live --all-open`.
+- Offers are in the database. Check liveness first: `uv run ajs sources check-live --all-open`.
 - Read [references/rubric.md](references/rubric.md) before grading or reviewing grades. It defines the grades, hard blockers, gaps, salary handling and the output format.
 
 ## Procedure

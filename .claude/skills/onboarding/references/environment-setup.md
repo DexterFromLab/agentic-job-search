@@ -10,7 +10,7 @@ Read this at onboarding stage 2, or whenever `uv run ajs …` fails because the 
 | Project environment (`.venv/`) | Does `.venv` exist in the repository folder? | Ask before step 2. |
 | Python 3.11+ | `uv run ajs doctor` reports it (uv can provide Python itself) | Follow the doctor's message. |
 
-Supported: Linux and macOS; on Windows, use WSL. If the user is on native Windows, say so plainly and suggest WSL.
+Verified: Linux. Expected to work but not verified yet: macOS and Windows via WSL2. Native Windows is not supported (the safety hooks need `python3`): say so plainly and suggest WSL2.
 
 ## 2. Install the project's dependencies (only after a yes)
 

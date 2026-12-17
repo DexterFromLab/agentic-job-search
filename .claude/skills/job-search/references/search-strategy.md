@@ -30,7 +30,7 @@ Never use: undocumented internal APIs, employee-only portals or SSO pages, sites
 
 - An offer counts only if a live employer or ATS page shows it now. Record `last_checked_at` and `live_status: "live"` only with that evidence.
 - A board's "active until" date is not evidence when the job lives in an external ATS; check the ATS page.
-- Closed signals: HTTP 404 or 410, a "position closed / no longer accepting applications" text, a past application deadline, removal from the employer's board. Do not add closed offers; archive known ones with `uv run ajs offers archive ID --reason "closed: <evidence>"` or let `uv run ajs offers check-live` mark them.
+- Closed signals: HTTP 404 or 410, a "position closed / no longer accepting applications" text, a past application deadline, removal from the employer's board. Do not add closed offers; archive known ones with `uv run ajs offers archive ID --reason "closed: <evidence>"` or let `uv run ajs sources check-live` mark them.
 - Undated offers are fine if live. Very old posting dates are a weak signal; mention them, do not reject.
 
 ## Duplicates

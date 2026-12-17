@@ -62,7 +62,7 @@ None. Onboarding is a conversation with the user and writes the authoritative fi
 - No `uv`: explain in one sentence what it is and point to its official installation page; wait for the user. Do not install it yourself.
 - `uv sync` refused or no network: stop the setup and explain what does not work without it (everything). Resume later.
 - CV cannot be read (scanned PDF, image, unusual format): ask for a DOCX, a text export, or to paste the text; or build from conversation.
-- No LaTeX: fine. CVs will be produced as HTML/PDF by the HTML engine (`--engine html`); mention it once, offer the install only if they want the LaTeX look.
+- No LaTeX: fine. CVs will be produced as HTML by the HTML engine (`--engine html`); the user can print them to PDF from the browser; mention it once, offer the install only if they want the LaTeX look.
 - No mail connector: `integrations.email: manual`; they paste e-mails when they arrive.
 - No web search: the user can paste links to offers; `job-search` handles that.
 

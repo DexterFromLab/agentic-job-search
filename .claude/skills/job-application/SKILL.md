@@ -18,7 +18,7 @@ Prepare exactly what will be sent, let the user approve that exact content in th
 
 ## Preconditions
 
-- The offer is still open (`uv run ajs offers check-live ID`) and the user accepted it (plan decision answered, or an explicit request now).
+- The offer is still open (`uv run ajs sources check-live ID`) and the user accepted it (plan decision answered, or an explicit request now).
 - A CV version for this offer is rendered, ATS-checked and audited clean or accepted (`cv-tailoring`). A letter, if needed, is approved by the user.
 - `policies.autonomy` from `uv run ajs profile get policies.autonomy`. `integrations.browser` tells you whether the browser module is installed.
 - Read [references/form-questions.md](references/form-questions.md) before writing answers, and [references/ats-forms.md](references/ats-forms.md) before any form work in a browser.

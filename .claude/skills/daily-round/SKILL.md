@@ -25,7 +25,7 @@ One message from the user starts a whole cycle; the cycle stops wherever the use
 
 1. **State.** Read the brief; `uv run ajs status --json`. Check the time. Anything urgent goes first: an interview today or tomorrow (offer `interview-preparation`), a decision only the user can make, packages waiting for approval, overdue reviews.
 2. **Mail.** Run `recruitment-inbox` (connector), or ask the user whether they received recruitment e-mails to paste (manual). Record, update statuses and interviews, check unconfirmed submissions.
-3. **Liveness.** `uv run ajs offers check-live --all-open` so closed offers drop out.
+3. **Liveness.** `uv run ajs sources check-live --all-open` so closed offers drop out.
 4. **Search.** Run `job-search` for the sources that are due (the last session note says what ran when), within the budget. Skip if the user said so or if the pipeline is already full of good offers (say why).
 5. **Evaluation.** Run `job-evaluation` on new offers, then `uv run ajs plan build`.
 6. **Stop point 1: the shortlist.** Show the plan (short table, counts of the rest) and ask one closed question with a recommendation. Wait. Record the answer.

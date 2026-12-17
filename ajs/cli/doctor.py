@@ -101,12 +101,19 @@ def run(args: argparse.Namespace) -> int:
         "git": _tool("git", "--version"),
         "pdflatex": _tool("pdflatex", "--version"),
         "uv": _tool("uv", "--version"),
+        # The Claude Code safety hooks (.claude/hooks) run with the system `python3`.
+        "python3": _tool("python3", "--version"),
     }
     home = _data_home()
     problems = []
     if not python_ok:
         problems.append(f"Python 3.11 or newer is needed (found {sys.version.split()[0]})")
     problems += [f"missing package {r['package']} (run `uv sync`)" for r in required if not r["ok"]]
+    if not tools["python3"]["available"]:
+        problems.append(
+            "`python3` is not on PATH: the Claude Code safety hooks cannot run, so the guard is off. "
+            "Install Python 3 system-wide (on Windows, use WSL2)."
+        )
     if home["inside_git_repo"]:
         problems.append(f"data home {home['path']} is inside the git repository {home['inside_git_repo']}; choose another folder")
     hints = []
