@@ -18,6 +18,7 @@ from ``/approvals/`` by the PreToolUse guard. Threat model: docs/approval-gate.m
 
 from __future__ import annotations
 
+import re
 import secrets
 import threading
 import time
@@ -179,6 +180,14 @@ def _code_matches(expected: str, typed: str) -> bool:
 # --------------------------------------------------------------------------- page data
 
 
+def _markdown_to_plain(text: str) -> str:
+    """Show a Markdown letter the way the employer reads it: no backslash line breaks or ** markers."""
+    text = re.sub(r"\\\n", "\n", text)  # hard line break "\<newline>"
+    text = re.sub(r" {2,}\n", "\n", text)  # hard line break "two spaces<newline>"
+    text = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), text)
+    return text
+
+
 def _letter_text(path: Path | None) -> str | None:
     if path is None or not path.is_file():
         return None
@@ -189,6 +198,8 @@ def _letter_text(path: Path | None) -> str | None:
             text = extract_text(path).text
         else:
             text = path.read_text(encoding="utf-8", errors="replace")
+            if path.suffix.lower() == ".md":
+                text = _markdown_to_plain(text)
     except Exception:  # noqa: BLE001 - shown as "could not read" on the page
         return "(the letter could not be read as text; open the file)"
     return text[:20000]
