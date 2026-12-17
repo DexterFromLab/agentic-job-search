@@ -18,7 +18,15 @@
       "Write(~/agentic-job-search-data/drafts/**)",
       "Edit(~/agentic-job-search-data/drafts/**)",
       "Write(~/agentic-job-search-data/profile/*.yaml)",
-      "Edit(~/agentic-job-search-data/profile/*.yaml)"
+      "Edit(~/agentic-job-search-data/profile/*.yaml)",
+      "Skill",
+      "Bash(date)",
+      "Bash(date *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(grep *)",
+      "Bash(cat *)"
     ],
     "ask": [
       "Bash(uv sync)",

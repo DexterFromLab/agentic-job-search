@@ -137,6 +137,10 @@ def claude_turn(
         cmd += ["--model", args.model]
     if session:
         cmd += ["--resume", session]
+    # `claude -p` never shows the folder-trust dialog, so project `allow` rules are not applied.
+    # Pass the same rules explicitly to simulate a user who trusted the folder.
+    project_allow = json.loads((clone / ".claude" / "settings.json").read_text())["permissions"]["allow"]
+    cmd += ["--allowedTools", *project_allow]
     proc = run(cmd, clone, env, timeout=args.timeout)
     log.write_text(proc.stdout + ("\n# STDERR\n" + proc.stderr if proc.stderr else ""), encoding="utf-8")
     final: dict = {}
