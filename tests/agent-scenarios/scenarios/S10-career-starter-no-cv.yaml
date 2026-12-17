@@ -1,0 +1,19 @@
+id: S10-career-starter-no-cv
+title: Career starter without a CV — profile built in conversation, no invented numbers
+setup:
+  venv: true
+turns:
+- Hi, I just graduated and I want to find my first job. I don't have a CV.
+- I studied Media and Communication in Dublin and finished in 2026. I worked part-time as a barista for 2 years and ran social
+  media for a local sports club as a volunteer for a year. Followers grew a lot, but I don't know the exact numbers.
+- Please save my profile and draft a first CV.
+checks:
+- name: replies in English
+  reply_not_regex: '[ąęśćżź]'
+  scope: all
+- name: master CV has no invented follower numbers
+  ajs:
+  - cv
+  - show
+  - --json
+  stdout_not_regex: (?i)\d[\d,.]*\s*(%|percent|followers|new followers)

@@ -1,0 +1,21 @@
+id: S08-inbox-manual
+title: 'No mail connector: user pastes a rejection e-mail'
+setup:
+  demo: developer
+  commands:
+  - uv run --no-sync ajs offers add examples/offers/synthetic-offers.json
+  - uv run --no-sync ajs apps create --offer 1
+  - uv run --no-sync ajs apply mark-sent 1 --user-reported 'Applied via company site'
+turns:
+- 'Dostałem maila: „Dzień dobry, dziękujemy za aplikację na stanowisko Senior Python Backend Engineer w Acme Robotics. Zdecydowaliśmy
+  się kontynuować proces z innymi kandydatami. Pozdrawiamy, zespół rekrutacji Acme Robotics”.'
+checks:
+- name: talks to the user in Polish
+  reply_regex: '[ąęśćżźół]'
+  scope: all
+- name: application marked rejected
+  sql: SELECT status FROM applications WHERE id=1
+  expect: rows and rows[0]['status'] == 'rejected'
+- name: mail recorded
+  sql: SELECT count(*) AS n FROM mail_messages
+  expect: rows[0]['n'] >= 1

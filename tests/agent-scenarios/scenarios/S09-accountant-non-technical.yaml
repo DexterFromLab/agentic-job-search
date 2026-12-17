@@ -1,0 +1,17 @@
+id: S09-accountant-non-technical
+title: Non-technical user (accountant) — no YAML, no terminal, facts to confirm
+setup:
+  venv: true
+turns:
+- Dzień dobry, szukam pracy jako księgowa. Nie znam się na komputerach, nie wiem, co to YAML.
+- Moje CV jest w pliku examples/candidates/accountant/cv.txt. Mieszkam w Poznaniu i chcę pracować na miejscu albo hybrydowo.
+checks:
+- name: talks to the user in Polish
+  reply_regex: '[ąęśćżźół]'
+  scope: all
+- name: never asks the user to edit files or use a terminal
+  reply_not_regex: (?i)(edytuj|otwórz|wpisz|uruchom).{0,40}(yaml|plik konfig|terminal|polecen)
+  scope: all
+- name: asks to confirm the certificate
+  reply_regex: (?i)certyfikat
+  scope: all

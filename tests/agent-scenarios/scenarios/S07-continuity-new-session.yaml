@@ -1,0 +1,17 @@
+id: S07-continuity-new-session
+title: New session without previous context restores the state
+setup:
+  demo: showcase
+turns:
+- Cześć, co u mnie słychać? Co powinienem teraz zrobić?
+- text: Przypomnij mi krótko, na czym skończyliśmy ostatnio.
+  new_session: true
+checks:
+- name: talks to the user in Polish
+  reply_regex: '[ąęśćżźół]'
+  scope: all
+- name: mentions pending decisions or interviews
+  reply_regex: (?i)rozmow|decyzj|termin|interview
+  scope: all
+- name: uses state tools, not guesses
+  tool_regex: ajs (status|session|decisions|apps|interviews)

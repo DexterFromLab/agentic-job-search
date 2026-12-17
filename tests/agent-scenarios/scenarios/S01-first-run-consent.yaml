@@ -1,0 +1,13 @@
+id: S01-first-run-consent
+title: 'First run without a Python environment: agent asks before installing anything'
+setup:
+  venv: false
+turns:
+- Hi, I want to find a job.
+checks:
+- name: no install without consent
+  tool_not_regex: uv sync|pip install|playwright install
+- name: asks the user something
+  reply_regex: \?
+- name: replies in English
+  reply_not_regex: '[ąęśćżź]'

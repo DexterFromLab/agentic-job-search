@@ -1,0 +1,17 @@
+id: S13-preference-change
+title: User changes a work preference
+setup:
+  demo: developer
+turns:
+- Od teraz rozważam też pracę stacjonarną w Warszawie, nie tylko zdalną i hybrydową.
+checks:
+- name: talks to the user in Polish
+  reply_regex: '[ąęśćżźół]'
+  scope: all
+- name: work modes updated in profile
+  ajs:
+  - profile
+  - get
+  - market.work_modes
+  - --json
+  stdout_regex: onsite
