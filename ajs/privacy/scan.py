@@ -159,7 +159,9 @@ def scan_text(path: str, text: str, deny: Denylist) -> list[Finding]:
             if pattern.search(line):
                 findings.append(Finding(path, lineno, "secret", rule, True))
         for m in EMAIL_RE.finditer(line):
-            domain = m.group(0).split("@", 1)[1].lower()
+            local, domain = m.group(0).lower().split("@", 1)
+            if local == "git":
+                continue  # SSH remote such as git@github.com:org/repo.git, not a mailbox
             if not any(domain == d.lstrip(".") or domain.endswith(d if d.startswith(".") else "." + d) or domain == d
                        for d in ALLOWED_EMAIL_DOMAINS):
                 findings.append(Finding(path, lineno, "personal-data", "email-address", True))
@@ -262,7 +264,8 @@ def iter_history(repo: Path):
         entry = entry.strip()
         if entry:
             sha = entry.split("\x00", 1)[0]
-            yield f"commit {sha[:10]}", entry.encode()
+            # NUL separators would make scan_blob treat the entry as binary (secrets only).
+            yield f"commit {sha[:10]}", entry.replace("\x00", "\n").encode()
 
 
 def run(argv: list[str] | None = None) -> int:
@@ -286,7 +289,13 @@ def run(argv: list[str] | None = None) -> int:
         source = iter_staged(repo) if args.staged else iter_history(repo)
     elif args.path:
         base = Path(args.path).expanduser().resolve()
-        source = iter_tree(base) if repo is None or not str(base).startswith(str(repo)) else iter_tracked(repo, base)
+        if not base.exists():
+            print(f"privacy scan: path not found: {args.path}", file=sys.stderr)
+            return 3
+        # Inside the repository a directory is scanned like git sees it (ignored files skipped);
+        # an explicitly named file, or anything outside the repository, is scanned as is.
+        inside_repo = repo is not None and (base == repo.resolve() or repo.resolve() in base.parents)
+        source = iter_tracked(repo, base) if inside_repo and base.is_dir() else iter_tree(base)
     else:
         source = iter_tracked(repo, repo) if repo else iter_tree(cwd)
 
