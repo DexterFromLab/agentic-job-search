@@ -1,0 +1,54 @@
+# Candidate profile: preferences and policies used by Claude and the `ajs` tools.
+# This file lives in your private data home, never in the repository.
+# Change it by asking Claude, with `ajs profile set KEY VALUE`, or by hand
+# (then run `ajs profile validate`). Unknown top-level keys are rejected.
+schema_version: 1
+
+candidate:
+  display_name: ""              # how documents should name you, e.g. "Alex Example"
+  conversation_language: ""     # language Claude uses with you, e.g. "en"
+  document_languages: []        # languages of CVs and letters, e.g. [en]
+  timezone: ""                  # IANA name, e.g. "Europe/Berlin"
+
+market:
+  country: ""                   # main job market, e.g. "DE"
+  cities: []                    # cities you can commute to (for hybrid/on-site roles)
+  work_modes: [remote, hybrid, onsite]
+  relocation: false
+  sources: []                   # job boards or sites you want searched
+
+target:
+  roles: []                     # e.g. ["Backend Engineer", "Platform Engineer"]
+  seniority: []                 # e.g. [senior, lead]
+  industries: []
+  avoid_industries: []
+
+compensation:
+  currency: ""                  # salaries are compared in this currency, e.g. "EUR"
+  minimum_monthly: null         # your floor per month, in the currency above
+  contract_types: []            # e.g. [employment, b2b]
+  fx_rates: {}                  # your own exchange rates, e.g. {USD: 0.92} = 1 USD in your currency
+
+exclusions: []                  # hard "no" confirmed by you, e.g. ["night shifts", "gambling industry"]
+
+policies:
+  autonomy: prepare_only        # prepare_only | fill_forms | submit_with_approval (you raise it in the dashboard settings)
+  max_open_applications_per_company: 3
+  followup_after_days: 10       # suggest a follow-up after this many quiet days
+  ghosted_after_days: 30        # treat as "no reply" after this many days
+  cv_max_pages: null            # null = decide per market and role
+  min_grade_to_apply: B         # A | B | C: weakest evaluation grade worth applying to
+  reapply_cooldown_days: 90     # do not apply again for the same role at the same company sooner
+  optional_consents: ask        # ask | accept | decline (required consents are always shown to you)
+
+standard_answers: {}            # answers you confirmed for forms, e.g. {notice_period: "1 month"}
+
+integrations:
+  email: none                   # none | gmail_mcp | manual
+  browser: disabled             # disabled | enabled (optional Playwright module)
+  web_search: enabled           # enabled | disabled
+
+onboarding:
+  completed: false
+  completed_at: null
+  steps_done: []

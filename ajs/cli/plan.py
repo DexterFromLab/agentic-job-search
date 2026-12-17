@@ -1,0 +1,54 @@
+"""`ajs plan build`: shortlist that respects your policies, proposed as a pending decision."""
+
+from __future__ import annotations
+
+import argparse
+from typing import Any
+
+from ._common import add_parser, emit, get_paths, group, load_profile_for, parse_list, session_scope, table
+
+
+def register(subparsers: Any) -> None:
+    actions = group(subparsers, "plan", "application plan built from evaluations and policies")
+    build = add_parser(actions, "build", help="build a shortlist and ask the user (pending decision)")
+    build.add_argument("--grades", help="grades to include, e.g. A,B (default: up to policies.min_grade_to_apply)")
+    build.add_argument("--max", type=int, dest="max_items", help="at most this many offers")
+    build.add_argument("--no-decision", action="store_true", help="only show the plan, do not ask the user")
+    build.set_defaults(func=run_build)
+
+
+def run_build(args: argparse.Namespace) -> int:
+    from ..services.plan import build_plan
+
+    paths = get_paths()
+    grades = [g.upper() for g in parse_list(args.grades)] or None
+    with session_scope() as session:
+        plan = build_plan(
+            session,
+            profile=load_profile_for(paths),
+            grades=grades,
+            max_items=args.max_items,
+            out_dir=paths.artifacts_dir / "plans",
+            create_decision=not args.no_decision,
+        )
+
+    def text() -> str:
+        if not plan["items"]:
+            lines = ["Nothing to plan: no evaluated offers pass the policies."]
+        else:
+            lines = [f"Plan: {len(plan['items'])} offer(s) (grades {', '.join(plan['grades'])})"]
+            lines.append(table(
+                [[i["offer_id"], i["grade"], i["score"], i["title"], i["company"]] for i in plan["items"]],
+                ["offer", "grade", "score", "title", "company"],
+            ))
+        if plan["skipped"]:
+            lines.append(f"Left out: {len(plan['skipped'])}")
+            lines += [f"  #{s['offer_id']} {s['title']}: {s['reason']}" for s in plan["skipped"][:30]]
+        if plan["decision_id"]:
+            lines.append(f"Waiting for the user's answer: decision #{plan['decision_id']} (dashboard or chat).")
+        if plan["file"]:
+            lines.append(f"Plan file: {plan['file']}")
+        return "\n".join(lines)
+
+    emit(args, plan, text)
+    return 0
