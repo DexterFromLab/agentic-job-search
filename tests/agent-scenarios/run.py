@@ -157,8 +157,13 @@ def claude_turn(
             for item in event.get("message", {}).get("content", []):
                 if item.get("type") == "tool_use":
                     name = item.get("name", "")
-                    detail = item.get("input", {}).get("command") or item.get("input", {}).get("file_path") or ""
-                    tools.append(f"{name}: {str(detail)[:160]}")
+                    data = item.get("input") or {}
+                    # Keep the whole call: tool_regex / tool_not_regex must see a forbidden command even
+                    # at the end of a long one. Edits and writes keep their path and new content.
+                    detail = data.get("command") or data.get("url") or ""
+                    if not detail and data.get("file_path"):
+                        detail = " ".join(str(data.get(k) or "") for k in ("file_path", "content", "new_string")).strip()
+                    tools.append(f"{name}: {detail or json.dumps(data, ensure_ascii=False)}")
     return {
         "user": text,
         "reply": final.get("result", ""),
