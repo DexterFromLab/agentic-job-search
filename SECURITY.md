@@ -36,9 +36,10 @@ Instructions can be misread or forgotten, so everything that matters most is als
 |---|---|---|
 | `sqlite-write` | deny | sqlite3/sqlite CLI that can modify a database: write SQL, no `-readonly` on the data-home DB, or SQL from a file |
 | `sqlite-unsafe` | deny | sqlite3 dot-commands and functions that write files, open databases or run shell commands (even with `-readonly`) |
-| `db-write-script` | deny | scripts (`python -c`, heredocs, written files) that write to SQLite or open the data-home DB without `mode=ro` |
+| `db-write-script` | deny | scripts (`python -c`, heredocs, written files) that write to SQLite, open the data-home DB without `mode=ro`, or import `ajs` models and add, change or delete records through them |
 | `db-file-write` | deny | shell redirects, copies or truncation into `*.db` files or the data home's `state/` |
-| `approval-forge` | deny | HTTP clients or scripts touching `/approvals/` or importing the approval code; browser tools opening the approval page |
+| `approval-forge` | deny | HTTP clients or scripts touching `/approvals/` or `/settings/autonomy` or importing the approval code; browser tools opening the approval page |
+| `dashboard-access` | deny | HTTP clients, `WebFetch` and browser tools aimed at this computer (`localhost`, `127.0.0.1`, `[::1]`), where the dashboard runs |
 | `secret-read` | deny | browser profiles, cookie and login databases, credentials, SSH/AWS/GPG keys, password managers, `.env` files |
 | `publish` | deny | `git push`, `git send-email`, `gh` create/comment/merge/release, `gh api` writes |
 | `git-no-verify` | deny | `git --no-verify` / `git commit -n` (would skip the privacy pre-commit hook) |
@@ -52,18 +53,22 @@ Instructions can be misread or forgotten, so everything that matters most is als
 | `claude-settings` | deny | editing Claude Code settings that hold permissions and hooks (`.claude/settings.local.json`, `~/.claude/settings*.json`) |
 | `autonomy-raise` | deny | raising `policies.autonomy` in `profile.yaml` by file edits (only the dashboard settings form may raise it) |
 | `deps-install` | ask | installing dependencies while `.venv` does not exist yet |
+| `outside-write` | ask | shell writes (redirects, `tee`, `cp`, `git … --output=FILE`) outside the repository, the data home and the temporary folders, e.g. into shell start-up files |
+| `browser-control` | ask | every step of a browser or screen-control MCP tool (click, type, navigate), so you see what it does |
+| `outbound-personal-data` | ask | `WebFetch` and other web requests whose address contains your name, e-mail or phone from the profile or master CV, or an unusually long query (a way to leak data through a URL) |
+| `guard-inactive` | ask | any call, when the guard cannot load its rules (see below) |
 | `shell-stdin` | ask | piping data into a shell (`… \| sh`), e.g. downloaded installers or decoded strings |
 | `outbound-message` | ask | MCP tools that send, reply, forward or post messages on the user's behalf |
 
 "Ask" means Claude Code shows you the call and runs it only if you confirm.
 
-How the guard fails: if its rules cannot be loaded, it reports this on stderr and lets the call through (the permission rules below still apply); if a check itself fails, the call is denied with a request to simplify the command.
+How the guard fails: if its rules cannot be loaded (for example after a broken edit), it asks you to confirm every call and says why (`guard-inactive`); if a check itself fails, the call is denied with a request to simplify the command. If `python3` is missing, Claude Code cannot run the hook at all; see [What runs on your computer](#what-runs-on-your-computer).
 
 ### 3. Permissions in `.claude/settings.json`
 
 The project's Claude Code settings:
 
-- **allow** without asking: `uv run ajs …`, read-only `git status|diff|log`, `ls`, web search and fetch, reading the default data home, writing drafts in `~/agentic-job-search-data/drafts/` and editing the two profile YAML files there;
+- **allow** without asking: `uv run ajs …`; `git status|diff|log`; `ls`, `cat`, `grep`, `head`, `tail`, `wc`, `date`; skills; web search and fetch; reading the default data home (also added as an extra working directory); writing and editing drafts in `~/agentic-job-search-data/drafts/` and the YAML files in `~/agentic-job-search-data/profile/`. The file readers can read outside the data home; the guard's `secret-read` rule is what blocks keys, browser profiles and `.env` files for them, and its `outbound-personal-data` rule asks before a web fetch that carries your personal data;
 - **ask** every time: `uv sync`;
 - **deny**: `git push`, `sqlite3`, reading any `browser-profile/`, `~/.ssh`, `~/.aws`, `~/.gnupg`, and `.env` files in the project.
 
@@ -87,15 +92,19 @@ The actor is declared by the caller. The history is an audit trail for finding a
 
 ### 6. The approval gate
 
-An application is submitted only with an approval that you gave in the dashboard for one exact package (CV file, letter, answers, target URL). The approval is bound to a hash of that package; any change makes it invalid. No CLI command, API endpoint or service function available to the agent can create an approval. The dashboard's approval handler requires a same-origin request, a one-time token issued with the page (bound to the package hash, valid for 15 minutes), a ticked review box and a short confirmation code typed from the page, and it re-hashes the package files before recording the approval. The guard blocks attempts to reach the approval page with HTTP clients, scripts or browser tools, and the automation browser refuses to open the dashboard. Details: [docs/approval-gate.md](docs/approval-gate.md).
+An application is submitted only with an approval that you gave in the dashboard for one exact package (CV file, letter, answers, target URL). The approval is bound to a hash of that package; any change makes it invalid. No CLI command, API endpoint or service function available to the agent can create an approval. The dashboard's approval handler requires a same-origin request, a one-time token issued with the page (bound to the package hash, valid for 15 minutes), a ticked review box and a short confirmation code typed from the page, and it re-hashes the package files before recording the approval. The guard blocks attempts to reach the dashboard with HTTP clients, scripts, web tools or browser tools, and the automation browser refuses to open the dashboard. Details: [docs/approval-gate.md](docs/approval-gate.md).
 
-<!-- verify: approval handler and `ajs apply` checks against the committed approval module (uncommitted / not in the CLI at the time of writing) -->
+Where the gate ends: Claude Code runs commands as your user account, and the database is a file that your account can write. The guard recognises the usual ways to forge an approval (direct SQL, scripts that use the project's models, HTTP requests to the dashboard, browser tools on the dashboard), but an obfuscated script that you allow to run could still write to the database. The gate therefore *detects and hinders* agent mistakes and prompt injection; it does not *prevent* a process running as you from writing your own files. Keep it strong by:
 
-The dashboard itself listens on `127.0.0.1` only, accepts only local host names (protection against DNS rebinding), and its form endpoints require a header that a foreign web page cannot send without a CORS preflight.
+- never approving a permission prompt for a command you do not understand, especially Python or shell scripts that mention the database, approvals or the dashboard;
+- disconnecting browser-control tools (for example Claude in Chrome or a Playwright MCP server) from the session while you approve, or at least declining their steps on the dashboard;
+- approving packages only in a browser window you opened yourself.
+
+The dashboard itself listens on `127.0.0.1` only, accepts only local host names (protection against DNS rebinding), forbids being shown inside another site's frame (`X-Frame-Options: DENY`, `frame-ancestors 'none'`), serves no API documentation pages that load scripts from the internet, and its form endpoints require a header that a foreign web page cannot send without a CORS preflight. The `ajs` job-board readers refuse local and private network addresses, also after a redirect, so a crafted offer link cannot make them read the dashboard.
 
 ### 7. Privacy pre-commit scan
 
-`.githooks/pre-commit` runs `ajs/privacy/scan.py --staged` before every commit once you enable it with `git config core.hooksPath .githooks`. It blocks secrets (private keys, cloud and API tokens, hard-coded passwords), e-mail addresses outside example domains, personal home-directory paths, and files that should never be committed (databases, `.env`, keys, browser profiles, cookies, session logs, local Claude Code settings); it warns about phone numbers. An optional private denylist adds your own words. The scan never prints matched values. See [CONTRIBUTING.md](CONTRIBUTING.md).
+`.githooks/pre-commit` runs `ajs/privacy/scan.py --staged` before every commit once you enable it with `git config core.hooksPath .githooks`. It blocks secrets (private keys, cloud and API tokens, hard-coded passwords), e-mail addresses outside example domains, personal home-directory paths, and files that should never be committed (databases, `.env`, keys, browser profiles, cookies, session logs, local Claude Code settings, office documents, mail and calendar exports, data-home folders, and `profile.yaml`/`master-cv.yaml` outside `examples/` and `tests/`); it warns about phone numbers. `uv run ajs privacy scan` runs the same scan on demand, also over the whole git history (`--history`, including commit messages and author identities). An optional private denylist adds your own words. The scan never prints matched values. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### 8. Data home outside the repository
 
@@ -119,7 +128,7 @@ Why the hooks are written the way they are:
 - **Read-only.** The session brief opens the database read-only and reads the profile with a regular expression.
 - **They never break the session.** The brief prints a one-line fallback on any error.
 
-If `python3` is not on your PATH, Claude Code reports a hook error and continues: the guard is then not active and only the permission rules apply. Make sure `python3 --version` works before you start.
+If `python3` is not on your PATH, Claude Code reports a hook error and continues: the guard is then not active and only the permission rules apply. Make sure `python3 --version` works before you start; `uv run ajs doctor` checks it.
 
 ## Recommendations
 
@@ -130,10 +139,8 @@ If `python3` is not on your PATH, Claude Code reports a hook error and continues
 
 ## Reporting a vulnerability
 
-Please report security problems privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** (a private security advisory). Do not open a public issue for a vulnerability.
+Please report security problems privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** (a private security advisory). Do not open a public issue for a vulnerability. If the **Report a vulnerability** button is not available, open a public issue that says only "security report, please contact me" (no details), and the maintainer will arrange a private channel.
 
 Include what you found, how to reproduce it, and what an attacker could achieve. Use fictional data only: never include your own CV, e-mails, database contents or logs with personal data.
-
-<!-- verify: private vulnerability reporting is enabled in the GitHub repository settings -->
 
 Only the latest version on the default branch receives security fixes.

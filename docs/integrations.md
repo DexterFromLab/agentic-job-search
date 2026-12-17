@@ -15,7 +15,15 @@ integrations:
 
 ### With a mail connector
 
-Claude Code can use a mail connector (an MCP server), for example a Gmail connector. You add and authorize it in Claude Code yourself; the project does not ship one and never handles your password. Then `integrations.email` is set to `gmail_mcp`.
+Claude Code can use a mail connector (an MCP server), for example a Gmail connector. You add and authorize it yourself; the project does not ship one and never handles your password. Then `integrations.email` is set to `gmail_mcp`.
+
+If you signed in to Claude Code with a claude.ai subscription (not an API key), the steps are ([Claude Code documentation](https://code.claude.com/docs/en/mcp#use-mcp-servers-from-claude-ai)):
+
+1. Open [claude.ai/customize/connectors](https://claude.ai/customize/connectors) in your browser and add the Gmail connector (or your provider's).
+2. Sign in to your mailbox there, in claude.ai. Claude never sees your password.
+3. Back in Claude Code, type `/mcp`: the connector is listed as coming from claude.ai. If it is not, restart Claude Code.
+
+With an API key, or for another provider, add an MCP server for your mail as described in the same documentation page. On the first use Claude Code asks you to allow the connector's tools; the guard additionally asks before any tool that sends, replies, forwards or posts.
 
 What the `recruitment-inbox` skill does with it:
 
@@ -30,7 +38,7 @@ The connector's own access rights are decided by your mail provider and the conn
 
 ### Manual mode
 
-`integrations.email: manual`. When recruitment e-mails arrive, paste them into the conversation with sender, date and subject. Claude records them the same way, with a message id of the form `manual-<YYYYMMDD>-<sender domain>-<two or three subject words>` and `--provider manual`. Replies are drafted for you to send from your own mailbox.
+`integrations.email: manual`. When recruitment e-mails arrive, paste them into the conversation with sender, date and subject. Claude records them the same way with `--provider manual`; a message id is optional, and without one `ajs` derives a stable id from the content, so pasting the same e-mail twice is still recognized. Replies are drafted for you to send from your own mailbox.
 
 With `integrations.email: none`, mail is not part of the routine; you can still paste a message at any time.
 
@@ -38,7 +46,9 @@ With `integrations.email: none`, mail is not part of the routine; you can still 
 
 Claude Code's built-in web search and page fetch tools are allowed by the project settings. They are used to find employers and offers, check whether an offer is still open, and research an employer before an interview. Search queries go to the search provider used by Claude Code; pages are fetched from the sites themselves.
 
-Set `integrations.web_search: disabled` to switch this off. You then paste links to offers, and the `job-search` skill works from those and from public job boards of employers you name.
+Set `integrations.web_search: disabled` to switch this off. You then paste links to offers, and the `job-search` skill works from those and from public job boards of employers you name. That setting is an instruction to Claude; the tools remain technically available. To block them entirely, deny `WebSearch` and `WebFetch` in your own `.claude/settings.local.json`.
+
+The guard asks you before a fetch whose address contains your name, e-mail or phone, or an unusually long query, and it blocks fetches of addresses on this computer (where the dashboard runs).
 
 Blocked pages (HTTP 403 or 429, bot challenges, login walls) are recorded as blocked and listed for you; they are never worked around.
 
@@ -78,9 +88,7 @@ Then `integrations.browser` is set to `enabled`. Raising `policies.autonomy` is 
 - `uv run ajs apply fill APP` fills the form and never submits. You review every field, handle login, captcha and consents, and click send.
 - `uv run ajs apply submit APP` submits only a package you approved for automated sending in the dashboard, after checking the approval against the package as it is on disk, and stores evidence (screenshots, filled fields, result).
 - The automated browser uses its own profile in `<data home>/browser-profile/`; if a site needs a login, you log in there yourself. The agent is not allowed to read that folder.
-- The window is visible by default and is not brought to the front. It uses one work tab and refuses to open the dashboard's approval and settings pages.
-
-<!-- verify: `ajs apply fill|submit` (not in the CLI at the time of writing) and evidence files against the merged browser module -->
+- The window is visible by default and is not brought to the front. It uses one work tab and refuses to open the dashboard, and it refuses professional networks (LinkedIn, XING), whose terms forbid automated use: you apply there yourself.
 
 See [approval-gate.md](approval-gate.md).
 

@@ -87,12 +87,12 @@ The denylist is looked up in this order: `--denylist FILE`, the `AJS_PRIVACY_DEN
 Scan files by hand before opening a pull request:
 
 ```bash
-.venv/bin/python -I ajs/privacy/scan.py --path README.md
-.venv/bin/python -I ajs/privacy/scan.py --path docs
-.venv/bin/python -I ajs/privacy/scan.py --history     # every commit, before publishing a branch
+uv run ajs privacy scan --path README.md
+uv run ajs privacy scan --path docs
+uv run ajs privacy scan --history     # every commit, its message and author, before publishing a branch
 ```
 
-<!-- verify: `uv run ajs privacy scan` (same scanner, CLI not wired at the time of writing) -->
+`uv run ajs privacy scan` exits with 0 when nothing blocks, 2 when something does, and 1 on errors; `--json` lists rule names and locations, never the matched text. The pre-commit hook runs the same scanner as a standalone script (`python3 -I ajs/privacy/scan.py --staged`), so it works before `uv sync`.
 
 Do not bypass the hook (`--no-verify`); fix what it reports.
 
@@ -136,6 +136,4 @@ The issue or pull request template is in the learning-loop document.
 
 ## License
 
-The project has no license yet (see [LICENSING.md](LICENSING.md)); the maintainer will choose one before the first public release.
-
-<!-- verify: contribution terms to state together with the license -->
+The project has no license yet (see [LICENSING.md](LICENSING.md)); the maintainer will choose one before the first public release, and the terms for contributions will be stated together with it. Until then, please open an issue to discuss a change before you send a pull request.

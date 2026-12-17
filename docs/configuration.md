@@ -30,12 +30,11 @@ The project's permission rules in `.claude/settings.json` pre-allow reading and 
 | `AJS_DEVELOPER_MODE` | guard hook | `1` (or `true`, `yes`) lets the agent edit product files in the repository. For contributors; see [CONTRIBUTING.md](../CONTRIBUTING.md). Private data stays blocked from the repository either way. |
 | `AJS_TZ` | `ajs`, session brief | IANA time zone used to show and read local times. Overrides `candidate.timezone`. |
 | `AJS_PRIVACY_DENYLIST` | privacy scanner | Path of a private denylist file (used when `--denylist` is not given; `git config ajs.denylist` is the fallback). |
+| `AJS_SUBMIT_WAIT_SECONDS` | browser module | Seconds to wait for a confirmation after the final click (default 25, minimum 1). For tests. |
 | `AJS_BROWSER_HEADLESS` | browser module | `1` runs the automation browser without a window. For tests and CI; in normal use the window stays visible so you see what happens. |
 | `AJS_ALLOW_HOME_INSIDE_REPO` | `ajs` | `1` disables the "data home inside a git repository" check. For the test suite only; unsupported for real data. |
 
 The dashboard port is not an environment variable: use `uv run ajs dashboard start --port N` (default 8765). The dashboard always binds to `127.0.0.1`.
-
-<!-- verify: AJS_PORT was planned but is not read by the code at the time of writing; documented as `--port` only -->
 
 ## `profile.yaml`
 
@@ -91,7 +90,6 @@ Validation: unknown top-level keys are errors; unknown nested keys are warnings;
 ## `master-cv.yaml`
 
 Location: `<data home>/profile/master-cv.yaml`. Created by `ajs init` from [`templates/profile/master-cv.skeleton.yaml`](../templates/profile/master-cv.skeleton.yaml), which documents every field in comments. Validated by `ajs/cv/schema.py` (`uv run ajs cv validate`; `uv run ajs cv show --unconfirmed` lists facts still to confirm).
-
 
 Rules that apply to every fact:
 

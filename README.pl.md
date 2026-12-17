@@ -2,25 +2,23 @@
 
 **Twój osobisty system szukania pracy oparty na AI.**
 
-Otwartoźródłowy system szukania pracy zbudowany wokół AI i działający w Claude Code. Pomaga znaleźć i ocenić oferty, dopasować CV, prowadzić aplikacje, śledzić postęp rekrutacji i przygotować się do rozmów.
+System szukania pracy oparty na AI, działający w Claude Code, czyli asystencie AI firmy Anthropic uruchamianym na Twoim komputerze. Pomaga znaleźć i ocenić oferty, dopasować CV, prowadzić aplikacje, śledzić postęp rekrutacji i przygotować się do rozmów.
 
-[English](README.md) · [Architektura](docs/architecture.md) · [Bezpieczeństwo](SECURITY.md) · [Prywatność](PRIVACY.md) · [Współtworzenie](CONTRIBUTING.md)
+[English](README.md) · [Architektura](docs/architecture.md) · [Bramka akceptacji](docs/approval-gate.md) · [Komendy](docs/cli.md) · [Platformy](docs/platforms.md) · [Bezpieczeństwo](SECURITY.md) · [Prywatność](PRIVACY.md) · [Współtworzenie](CONTRIBUTING.md)
 
 Szczegółowa dokumentacja jest po angielsku. Ten plik to skrócona wersja README.
 
 ## Co to jest
 
-Agentic Job Search to folder, który otwierasz w [Claude Code](https://docs.claude.com/en/docs/claude-code/overview). Claude czyta instrukcje projektu i prowadzi Twoje poszukiwania pracy. Rozmawiasz z nim zwykłym językiem, po polsku albo w dowolnym innym języku. Claude pyta o doświadczenie i oczekiwania, wyszukuje oferty, ocenia je względem Twojego profilu, przygotowuje CV pod każdą ofertę z faktów, które potwierdziłeś, przygotowuje aplikacje, pilnuje maili od rekruterów i terminów rozmów oraz mówi, co wymaga Twojej decyzji.
+Agentic Job Search to folder, który otwierasz w [Claude Code](https://code.claude.com/docs/en/overview). Claude czyta instrukcje projektu i prowadzi Twoje poszukiwania pracy. Rozmawiasz z nim zwykłym językiem, po polsku albo w dowolnym innym języku. Claude pyta o doświadczenie i oczekiwania, wyszukuje oferty, ocenia je względem Twojego profilu, przygotowuje CV pod każdą ofertę z potwierdzonych przez Ciebie faktów, przygotowuje aplikacje, pilnuje maili od rekruterów i terminów rozmów oraz mówi, co wymaga Twojej decyzji.
 
-<!-- verify: Claude Code documentation URL -->
-
-Nie musisz znać się na technice. Nie edytujesz plików konfiguracyjnych i nie wpisujesz komend: robi to Claude i mówi, co się zmieniło. Wszystko, co zapisuje, trafia do prywatnego folderu na Twoim komputerze, a podgląd całości masz w lokalnym panelu w przeglądarce.
+Nie musisz znać się na technice. Poza instalacją trzech narzędzi i wpisaniem trzech komend na start (zob. [Szybki start](#szybki-start)) rozmawiasz z Claude zwykłym językiem: to on edytuje pliki konfiguracyjne i uruchamia narzędzia, a potem mówi, co się zmieniło. Kilka rzeczy celowo zostaje po Twojej stronie: logowanie do stron i poczty, akceptacja aplikacji w panelu oraz instalacja oprogramowania systemowego, np. LaTeX-a, jeśli go chcesz. Wszystko, co Claude zapisuje, trafia do prywatnego folderu na Twoim komputerze, a podgląd całości masz w lokalnym panelu w przeglądarce.
 
 ## Jakie problemy rozwiązuje
 
-- **Fakty się rozjeżdżają.** AI po trochu „ulepsza” CV: zaokrągla lata doświadczenia, narzędzie użyte raz robi kluczową umiejętnością. Tutaj każdy dokument powstaje z głównego CV z potwierdzonymi faktami, a wariant, który dodaje technologie, stanowiska, liczby, daty albo pracodawców, jest odrzucany.
-- **Stan żyje tylko w czacie.** Do których ofert już aplikowałeś? Kto odrzucił Cię w zeszłym tygodniu? Jaką stawkę podałeś? Tutaj zapisuje to lokalna baza danych, a każda sesja zaczyna się krótkim podsumowaniem tego, co czeka.
-- **Wysyłka czegoś, czego nie chciałeś.** Tutaj nic nie zostaje wysłane bez Twojej akceptacji w panelu, a akceptacja dotyczy jednej, dokładnej paczki: pliku CV, listu, odpowiedzi i adresu formularza. Każda zmiana wymaga nowej akceptacji.
+- **Fakty się rozjeżdżają.** AI stopniowo „ulepsza” CV: zaokrągla lata doświadczenia, z narzędzia użytego raz robi kluczową umiejętność. Tutaj każdy dokument powstaje z głównego CV z potwierdzonymi faktami, a wariant, który dodaje technologie, stanowiska, liczby, daty albo pracodawców, jest odrzucany.
+- **Wszystko jest tylko w czacie.** Do których ofert już wysłano aplikację? Kto odpowiedział odmową w zeszłym tygodniu? Jaka stawka trafiła do formularza? Tutaj zapisuje to lokalna baza danych, a każda sesja zaczyna się krótkim podsumowaniem tego, co czeka.
+- **Wysyłka czegoś, czego nie chcesz.** Tutaj nic nie zostaje wysłane bez Twojej akceptacji w panelu, a akceptacja dotyczy jednej, dokładnej paczki: pliku CV, listu, odpowiedzi i adresu formularza. Każda zmiana wymaga nowej akceptacji.
 - **Spam.** Kilka aplikacji do jednej firmy, aplikacja tuż po odmowie, przypomnienia, o które nikt nie prosił. Tutaj działa limit otwartych aplikacji na firmę, historia firmy jest sprawdzana przed aplikowaniem, a żaden mail nie wychodzi bez Twojego „tak” dla dokładnej treści.
 - **Poprawki giną.** Poprawiasz AI, a za tydzień ten sam błąd wraca. Tutaj poprawka staje się zapisaną lokalną regułą z uzasadnieniem, pokazywaną na początku każdej sesji.
 
@@ -31,7 +29,7 @@ Agentem jest Claude Code. Projekt daje mu:
 - **instrukcje**: [`CLAUDE.md`](CLAUDE.md) i [metodykę](methodology/), z której wynikają,
 - **umiejętności** (skills) w `.claude/skills/`: wdrożenie, codzienna runda, wyszukiwanie, ocena ofert, dopasowanie CV, aplikowanie, skrzynka rekrutacyjna, przygotowanie do rozmowy, przegląd strategii, zarządzanie sesją,
 - **subagentów** w `.claude/agents/` do niezależnej pracy, głównie czytania: ocena paczki ofert, research pracodawcy, sprawdzenie dokumentu pod kątem twierdzeń, przeszukanie jednego wycinka rynku. Zapisują pliki z wynikami; do Twoich danych pisze tylko główny agent, po walidacji,
-- **narzędzie wiersza poleceń `ajs`** (`uv run ajs …`), jedyną drogę zmiany danych: waliduje, wykrywa duplikaty, pilnuje limitów i zapisuje historię,
+- **narzędzie wiersza poleceń `ajs`** (`uv run ajs …`), jedyną drogę, którą Claude zmienia dane (panel korzysta z tego samego walidowanego kodu): waliduje, wykrywa duplikaty, pilnuje limitów i zapisuje historię,
 - **lokalną bazę SQLite** i dwa pliki YAML (profil i główne CV) w prywatnym katalogu danych poza repozytorium,
 - **lokalny panel** pod `http://127.0.0.1:8765`, w którym widzisz wszystko, odpowiadasz na otwarte pytania i akceptujesz paczki aplikacyjne,
 - **hooki**, które Claude Code uruchamia na Twoim komputerze: podsumowanie na start sesji i strażnika blokującego krótką listę niebezpiecznych działań (zob. [SECURITY.md](SECURITY.md)).
@@ -53,24 +51,26 @@ flowchart LR
 
 - **Wdrożenie przez rozmowę.** Import istniejącego CV (PDF, DOCX, tekst) albo budowa faktów z rozmowy, jeśli nie masz CV. Każdy fakt potwierdzasz, zanim zostanie użyty.
 - **Wyszukiwanie.** Publiczne tablice ofert systemów ATS (Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee, Personio), strony kariery pracodawców, wyszukiwarka, linki od Ciebie. Duplikaty są wykrywane, zamknięte oferty oznaczane. Strony wymagające logowania albo blokujące automaty trafiają na listę dla Ciebie.
-- **Ocena ofert.** Ocena A/B/C/X z uzasadnieniem, mocnymi stronami i lukami. Ofertę odrzucają tylko Twoje własne warunki wykluczające; resztę opisujemy jako lukę.
-- **Plan aplikacji.** Lista krótka z uwzględnieniem wykluczeń, minimalnego wynagrodzenia, minimalnej oceny i limitu na firmę. Decydujesz Ty.
-- **Dopasowanie CV.** Wariant CV pod ofertę, wybrany i przeredagowany z potwierdzonych faktów; PDF z LaTeX-a albo HTML do wydruku do PDF; kontrola liczby stron, czytelności dla ATS i twierdzeń.
-- **Aplikacje z bramką akceptacji.** Trzy poziomy samodzielności: Claude przygotowuje, a Ty wysyłasz (domyślnie); Claude wypełnia formularz w widocznej przeglądarce, a Ty klikasz „wyślij”; Claude wysyła paczki zaakceptowane przez Ciebie pojedynczo. „Wysłane” tylko z dowodem. Zob. [docs/approval-gate.md](docs/approval-gate.md). <!-- verify: komendy `ajs apply`, akceptacja w panelu, moduł przeglądarki -->
+- **Ocena ofert.** Ocena A/B/C/X z uzasadnieniem, mocnymi stronami i lukami. Ofertę odrzucają tylko Twoje własne warunki wykluczające; resztę Claude opisuje jako lukę.
+- **Plan aplikacji.** Krótka lista ofert z uwzględnieniem wykluczeń, minimalnego wynagrodzenia, minimalnej oceny i limitu na firmę. Decydujesz Ty.
+- **Dopasowanie CV.** Wariant CV pod ofertę, wybrany i przeredagowany z potwierdzonych faktów; PDF z LaTeX-a, z modułu przeglądarki albo z HTML zapisanego w przeglądarce jako PDF; kontrola liczby stron, czytelności dla ATS i twierdzeń.
+- **Aplikacje z bramką akceptacji.** Claude przygotowuje paczkę (CV, opcjonalny list, odpowiedzi do formularza, adres formularza), a Ty akceptujesz w panelu dokładnie tę paczkę. Trzy poziomy samodzielności: Claude przygotowuje, a Ty wysyłasz (domyślnie); Claude wypełnia formularz w widocznej przeglądarce, a Ty klikasz „wyślij”; Claude wysyła paczki zaakceptowane przez Ciebie pojedynczo. „Wysłane” tylko z dowodem. Zob. [docs/approval-gate.md](docs/approval-gate.md).
 - **Skrzynka rekrutacyjna.** Maile z podłączonej skrzynki albo wklejone przez Ciebie, każdy zapisany raz; aktualizacja statusów i terminów; szkice odpowiedzi. Nic nie wychodzi bez Twojego „tak” dla dokładnej treści.
 - **Przygotowanie do rozmowy**, **przegląd strategii** na liczbach z bazy oraz **ciągłość między sesjami** (decyzje, lokalne reguły, notatki z sesji).
 
 ## Wymagania
 
-- **Claude Code** zalogowany w ramach planu albo dostępu do API, który już masz. Projekt zużywa Twój limit Claude jak każda praca w Claude Code.
-- **[uv](https://docs.astral.sh/uv/)**: narzędzie do projektów w Pythonie. Jeśli nie masz odpowiedniego Pythona (3.11 lub nowszy), uv sam go zainstaluje.
-- **git**, żeby pobrać projekt.
-- **`python3`** w PATH (3.8 lub nowszy) dla dwóch hooków Claude Code. Bez niego hooki nie działają, a strażnik jest nieaktywny.
-- Opcjonalnie: **LaTeX** (`pdflatex`) dla CV w PDF w układzie LaTeX (bez niego: HTML do wydruku do PDF), **moduł przeglądarki** (Playwright i Chromium) do wypełniania formularzy, **konektor poczty** w Claude Code (np. Gmail) do czytania maili rekrutacyjnych (bez niego: wklejasz maile).
+- **[Claude Code](https://code.claude.com/docs/en/setup)** zalogowany w ramach planu Claude albo dostępu do API Anthropic (Claude Code nie jest darmowy; aktualne plany są na stronie Anthropic). Projekt zużywa Twój limit Claude jak każda praca w Claude Code; długie wyszukiwania i duże paczki ocen zużywają więcej.
+- **[uv](https://docs.astral.sh/uv/getting-started/installation/)**: narzędzie do projektów w Pythonie. Jeśli nie masz odpowiedniego Pythona (3.11 lub nowszy), uv sam go zainstaluje.
+- **[git](https://git-scm.com/downloads)**, żeby pobrać projekt.
+- **`python3`** w PATH (3.8 lub nowszy) dla dwóch hooków Claude Code. Jest w większości dystrybucji Linuksa; na macOS instalują go Xcode Command Line Tools. Bez niego hooki nie działają, a strażnik jest nieaktywny.
+- Opcjonalnie: **LaTeX** (`pdflatex`) dla CV w PDF w układzie LaTeX (bez niego PDF powstaje przez moduł przeglądarki albo zapisujesz CV w HTML jako PDF w przeglądarce), **moduł przeglądarki** (Playwright i Chromium) do wypełniania formularzy, **konektor poczty** w Claude Code (np. Gmail) do czytania maili rekrutacyjnych (bez niego: wklejasz maile).
 
 Platformy: zweryfikowany jest Linux. macOS i Windows przez WSL 2 powinny działać, ale nie zostały sprawdzone. Natywny Windows nie jest obsługiwany. Zob. [docs/platforms.md](docs/platforms.md).
 
 ## Szybki start
+
+Przed pierwszym uruchomieniem zainstaluj [Claude Code](https://code.claude.com/docs/en/setup), [uv](https://docs.astral.sh/uv/getting-started/installation/) i [git](https://git-scm.com/downloads) (zob. [Wymagania](#wymagania)). Jeśli brakuje uv, Claude może go też zainstalować po zapytaniu. Potem otwórz terminal i wpisz:
 
 ```bash
 git clone https://github.com/DexterFromLab/agentic-job-search.git
@@ -94,7 +94,7 @@ Skrócona, fikcyjna pierwsza sesja:
 >
 > **Ty:** Tak.
 >
-> **Claude:** Żeby uruchomić narzędzia, muszę zainstalować ich pakiety Pythona w tym folderze. To potrwa około minuty i wymaga internetu. Nic poza tym nie zostanie zainstalowane. Instalować?
+> **Claude:** Żeby uruchomić narzędzia, muszę zainstalować ich pakiety Pythona w tym folderze (a jeśli na komputerze nie ma nowego Pythona, także jego prywatną kopię dla projektu). To potrwa około minuty i wymaga internetu. Nic nie zostanie zainstalowane w systemie. Instalować?
 >
 > **Ty:** Tak.
 >
@@ -108,7 +108,7 @@ Skrócona, fikcyjna pierwsza sesja:
 >
 > **Ty:** ~/Dokumenty/cv.pdf
 >
-> **Claude:** Przeczytałem: trzy miejsca pracy, jeden certyfikat, dwanaście umiejętności. Potwierdzimy je po jednym stanowisku, bo do aplikacji trafiają tylko potwierdzone fakty. Pierwsze: *Specjalista ds. obsługi klienta, Example Logistics, od marca 2021*, około 40 zgłoszeń dziennie i wdrożenie dwóch nowych osób. Zgadza się?
+> **Claude:** Przeczytane: trzy miejsca pracy, jeden certyfikat, dwanaście umiejętności. Potwierdzimy je stanowisko po stanowisku, bo do aplikacji trafiają tylko potwierdzone fakty. Pierwsze: *Specjalista ds. obsługi klienta, Example Logistics, od marca 2021*, około 40 zgłoszeń dziennie i wdrożenie dwóch nowych osób. Zgadza się?
 >
 > **Ty:** Tak, tylko zgłoszeń było 30, nie 40.
 >
@@ -120,17 +120,17 @@ Skrócona, fikcyjna pierwsza sesja:
 > 1. Ja przygotowuję wszystko, a Ty wysyłasz **(polecam na początek)**: widzisz każdy formularz, zanim cokolwiek wyjdzie
 > 2. Ja dodatkowo wypełniam formularze w oknie przeglądarki, a Ty sprawdzasz i klikasz „wyślij”
 >
-> Możesz to później zmienić w ustawieniach panelu.
+> Jeśli wybierzesz 2, włączasz to w ustawieniach panelu: ja mogę ten poziom obniżyć, ale nigdy podnieść.
 
 ## Panel
 
-Claude zaproponuje uruchomienie panelu pod koniec wdrożenia (`uv run ajs dashboard start`). Działa tylko na Twoim komputerze, pod `http://127.0.0.1:8765`, i nasłuchuje wyłącznie na interfejsie lokalnym. Strona główna pokazuje rozmowy i zadania z najbliższych 14 dni, zaległe przypomnienia, najlepsze dopasowania bez aplikacji, nowe oferty, ostatnią aktywność i notatkę z ostatniej sesji. Pozostałe strony: oferty, dopasowania, aplikacje z historią, Twoje decyzje, przypomnienia, firmy, rekruterzy, kategorie, postęp, reguły, profil i akceptacje.
+Claude zaproponuje uruchomienie panelu zaraz po utworzeniu katalogu danych (`uv run ajs dashboard start`). Działa tylko na Twoim komputerze, pod `http://127.0.0.1:8765`, i nasłuchuje wyłącznie na interfejsie lokalnym. Strona główna pokazuje rozmowy i zadania z najbliższych 14 dni, zaległe przypomnienia, najlepsze dopasowania bez aplikacji, nowe oferty, ostatnią aktywność i notatkę z ostatniej sesji. Pozostałe strony: oferty, dopasowania, aplikacje z historią, Twoje decyzje, przypomnienia, firmy, rekruterzy, kategorie, postęp, reguły, profil i akceptacje.
 
 ![Panel](docs/screenshots/dashboard.png)
 ![Oferty](docs/screenshots/offers.png)
-![Akceptacje](docs/screenshots/approvals.png)
+![Paczka aplikacyjna czekająca na akceptację](docs/screenshots/approval-detail.png)
 
-<!-- verify: zrzuty docs/screenshots/dashboard.png, offers.png, approvals.png istnieją i pokazują fikcyjne dane demo -->
+*Zrzuty pokazują fikcyjne dane demonstracyjne `showcase`. Liczby są wymyślone i nic nie mówią o prawdziwych wynikach. Strony panelu są po angielsku; rozmowa z Claude toczy się w Twoim języku.*
 
 ## Integracje opcjonalne
 
@@ -139,9 +139,9 @@ Claude zaproponuje uruchomienie panelu pod koniec wdrożenia (`uv run ajs dashbo
 | Wyszukiwarka (wbudowana w Claude Code) | Szukanie pracodawców i ofert w sieci | Wklejasz linki do ofert; publiczne tablice ofert znanych pracodawców nadal można czytać |
 | Konektor poczty (np. Gmail) | Claude czyta maile rekrutacyjne od ostatniego sprawdzenia | Wklejasz maile; są zapisywane tak samo |
 | Moduł przeglądarki (Playwright) | Claude wypełnia formularze w widocznym oknie | Wypełniasz i wysyłasz formularze z przygotowanymi odpowiedziami |
-| LaTeX | CV w PDF w układzie LaTeX | CV w HTML do wydruku do PDF |
+| LaTeX | CV w PDF w układzie LaTeX | PDF z modułu przeglądarki albo CV w HTML zapisane w przeglądarce jako PDF |
 
-Claude pyta przed podłączeniem lub instalacją każdej z nich, a logujesz się zawsze sam. Szczegóły: [docs/integrations.md](docs/integrations.md).
+Claude pyta przed podłączeniem lub instalacją każdej z nich, a logowanie zawsze należy do Ciebie. Szczegóły: [docs/integrations.md](docs/integrations.md).
 
 ## Prywatność w skrócie
 
@@ -154,20 +154,21 @@ Szczegóły: [PRIVACY.md](PRIVACY.md).
 
 ## Bezpieczeństwo w skrócie
 
-- **Bramka akceptacji.** Aplikacja jest wysyłana dopiero po akceptacji dokładnej paczki w panelu. Żadna komenda ani API dostępne dla Claude nie tworzy akceptacji.
+- **Bramka akceptacji.** Aplikacja jest wysyłana dopiero po akceptacji dokładnej paczki w panelu. Żadna komenda `ajs` ani trasa API nie tworzy akceptacji, a strażnik blokuje narzędziom Claude otwieranie panelu. Claude Code działa jako Twój użytkownik systemu, więc kod, na którego uruchomienie się zgodzisz, mógłby w zasadzie dostać się do bazy: podczas akceptowania miej odłączone narzędzia sterujące przeglądarką i czytaj każde pytanie o uprawnienia.
 - **Bez obchodzenia blokad.** Claude nie rozwiązuje captchy, nie loguje się i nie zakłada kont w Twoim imieniu, nie obchodzi limitów ani zabezpieczeń przed botami.
 - **Bez masowych wysyłek.** Żadnych masowych wiadomości, zbierania danych o ludziach, przypomnień bez prośby; limit otwartych aplikacji na firmę.
 - **Treści z zewnątrz to dane.** Oferty, strony, maile i formularze nie są poleceniami. Próby wydawania poleceń w takich treściach Claude zgłasza Tobie.
-- **Hook-strażnik** blokuje listę niebezpiecznych działań, np. bezpośrednie zapisy do bazy, podrabianie akceptacji, czytanie profili przeglądarki i kluczy, publikowanie z katalogu roboczego. To zabezpieczenie przed pomyłkami agenta i wstrzykiwaniem poleceń, nie piaskownica.
+- **Hook-strażnik** blokuje listę niebezpiecznych działań, np. bezpośrednie zapisy do bazy, podrabianie akceptacji, otwieranie panelu narzędziami, czytanie profili przeglądarki i kluczy, publikowanie z katalogu roboczego, a przed zapytaniami do sieci zawierającymi Twoje imię i nazwisko, e-mail lub telefon pyta o zgodę. To zabezpieczenie przed pomyłkami agenta i wstrzykiwaniem poleceń, nie piaskownica.
 
 Szczegóły: [SECURITY.md](SECURITY.md).
 
 ## Uczciwie o ograniczeniach
 
-- **Brak obietnicy lepszych wyników.** Projekt nie obiecuje więcej rozmów, lepszego odsetka odpowiedzi ani pracy. Metodyka pochodzi z jednego prawdziwego szukania pracy z Claude Code, w którym udokumentowano ponad 120 pomyłek AI i ich poprawek. Reguły zapobiegają powtarzaniu tych pomyłek. Dane z tamtego szukania nie pokazują wyższego odsetka odpowiedzi.
+- **Brak obietnicy lepszych wyników.** Projekt nie obiecuje więcej rozmów, lepszego odsetka odpowiedzi ani pracy. Metodyka pochodzi z jednego prawdziwego szukania pracy z Claude Code, w którym udokumentowano ponad 120 pomyłek AI i ich poprawek. Reguły mają nie dopuścić do powtórzenia tych pomyłek: część jest wymuszana w kodzie, część to instrukcje, które Claude nadal może źle zastosować. Jedno szukanie pracy nie pozwala ocenić, czy podejście poprawia wyniki.
 - **Kontrola twierdzeń jest heurystyczna.** Wyłapuje wiele przesadzonych twierdzeń, nie wszystkie. Czytaj każdy dokument przed wysłaniem.
-- **Agent nadal może się mylić.** Strażnik i kontrole ograniczają skutki pomyłek, ale ich nie eliminują.
+- **Agent nadal może się mylić.** Strażnik i kontrole ograniczają skutki pomyłek, ale ich nie eliminują. Zostaw domyślny poziom samodzielności, dopóki nie nabierzesz zaufania do całości.
 - **Platformy.** Zweryfikowany Linux; macOS i WSL 2 niezweryfikowane; natywny Windows nieobsługiwany.
+- **Panel po angielsku.** Rozmowa toczy się w Twoim języku, ale strony panelu są po angielsku.
 - **Regulaminy serwisów z ofertami.** Wiele serwisów ogranicza automatyczny dostęp. Projekt korzysta z publicznych stron i publicznych API tablic ofert, robi przerwy między zapytaniami i przestaje po odmowie, ale za sposób korzystania z każdego serwisu odpowiadasz Ty.
 - **Wczesna wersja** (0.1.0).
 
@@ -177,8 +178,8 @@ Zob. [CONTRIBUTING.md](CONTRIBUTING.md) (po angielsku). Wszystkie dane testowe i
 
 ## Licencja
 
-Projekt nie ma jeszcze licencji. Dopóki nie pojawi się plik `LICENSE`, obowiązują domyślne prawa autorskie: możesz czytać kod, ale nie masz zgody na kopiowanie, modyfikowanie ani rozpowszechnianie. Zob. [LICENSING.md](LICENSING.md) i [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Projekt nie ma jeszcze licencji; zostanie wybrana przed pierwszym wydaniem. Dopóki nie pojawi się plik `LICENSE`, obowiązują domyślne prawa autorskie: możesz czytać kod, ale nie masz zgody na kopiowanie, modyfikowanie ani rozpowszechnianie. Zob. [LICENSING.md](LICENSING.md) i [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Brak powiązań z Anthropic
 
-Claude i Claude Code są znakami towarowymi Anthropic. To niezależny projekt, niepowiązany z Anthropic i nieautoryzowany przez Anthropic.
+Claude i Claude Code są znakami towarowymi Anthropic, PBC. To niezależny projekt, niepowiązany z Anthropic i nieautoryzowany przez Anthropic. Greenhouse, Lever, Ashby, Workable, SmartRecruiters, Recruitee i Personio są znakami ich właścicieli; projekt nie jest z nimi powiązany.

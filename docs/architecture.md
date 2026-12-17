@@ -67,8 +67,6 @@ flowchart TB
 | `ajs/automation/` | Optional browser module (Playwright): fills forms, guarded submit. |
 | `ajs/analytics/` | Metrics, cohorts and segments for strategy reviews. |
 
-<!-- verify: ajs/automation/, ajs/analytics/ and ajs/web/approvals.py (uncommitted at the time of writing) -->
-
 ### Data home
 
 Private, outside the repository; layout in [PRIVACY.md](../PRIVACY.md#where-data-is-stored). Three authoritative stores: `profile.yaml`, `master-cv.yaml` and `state/ajs.db`. Documents in `artifacts/` are referenced from the database by sha256.
@@ -102,13 +100,11 @@ sequenceDiagram
 1. **Search.** Offers come from public job-board APIs, career pages, web search or links the user pastes. Claude (or a `source-scout`) writes them to a JSON file in `drafts/`, runs `ajs validate offers`, then `ajs offers add`. Duplicates are matched by normalized URL, job id in the source system, or company + title + location.
 2. **Evaluation.** `ajs eval export` writes batch files with the offers and a candidate summary without contact details. `job-evaluator` subagents grade the batches in parallel. Claude validates each result (`ajs validate evaluations`), checks coverage and samples facts, then imports it (`ajs eval import`, all or nothing).
 3. **Plan.** `ajs plan build` keeps offers with a grade at or above `policies.min_grade_to_apply`, no hard blockers, still open, not applied to, within the per-company (or corporate group) limit and the reapply cooldown. It creates a pending decision; nothing happens until the user answers.
-4. **Documents.** A CV variant is a spec that selects and orders confirmed facts from the master CV. The variant check refuses new technologies, titles, employers, numbers, dates, certificates or higher language levels. Rendering produces PDF (LaTeX) or HTML, plus plain text; the ATS check and claim audit run on the result.
+4. **Documents.** A CV variant is a spec that selects and orders confirmed facts from the master CV. The variant check refuses new technologies, titles, employers, numbers, dates, certificates or higher language levels. Rendering produces a PDF (LaTeX, or the HTML layout printed by the browser module) or HTML for the user to save as PDF, plus plain text; a PDF the user made themselves can be attached to the version (`ajs cv attach-pdf`); the ATS check and claim audit run on the result.
 5. **Package and approval.** `ajs apply prepare` copies the CV, letter and answers into a read-only package folder and seals it with a hash. The user approves that package in the dashboard. Any change produces a new package and needs a new approval.
 6. **Sending.** The user sends it (default), or the browser module fills the form for the user to send, or, with `submit_with_approval`, submits it after checking the approval against the recomputed hash. "Sent" needs evidence; otherwise the result is "unconfirmed" and the next step is checking mail.
 7. **Inbox and interviews.** Each recruitment e-mail is recorded once by message id; recording a linked message moves the application status (rejection, invitation, offer, question, acknowledgement). Interviews are recorded only with confirmed times.
 8. **Session end.** Decisions, rules and a session note are written, so the next session's brief starts from the recorded state.
-
-<!-- verify: `ajs apply` steps against the merged CLI (not registered at the time of writing) -->
 
 ## Design decisions
 
@@ -147,9 +143,7 @@ The schema starts from a fresh Alembic baseline (`0001`) with English names, new
 
 ### Approvals only in the dashboard
 
-The approval is the one action that must come from the human, so it is the one action the agent has no path to. No CLI command, API endpoint or service function available to the agent creates an approval. The dashboard approval handler accepts a request only when it comes from the dashboard's own origin, carries a one-time token issued when the page was rendered (bound to the package hash, valid for 15 minutes), has the review box ticked and the short confirmation code from the page typed in, and the package files still hash to the value shown. The guard blocks HTTP clients, scripts and browser tools from reaching the approval route, and the automation browser refuses to open it. See [approval-gate.md](approval-gate.md).
-
-<!-- verify: approval handler checks against the committed ajs/web/approvals.py -->
+The approval is the one action that must come from the human, so it is the one action the agent has no path to. No CLI command, API endpoint or service function available to the agent creates an approval. The dashboard approval handler accepts a request only when it comes from the dashboard's own origin, carries a one-time token issued when the page was rendered (bound to the package hash, valid for 15 minutes), has the review box ticked and the short confirmation code from the page typed in, and the package files still hash to the value shown. The guard blocks HTTP clients, scripts, web tools and browser tools from reaching the dashboard, and the automation browser refuses to open it. This detects and hinders forgery; it does not make forgery impossible, because Claude Code runs as the user and the database is the user's file (see [SECURITY.md](../SECURITY.md#6-the-approval-gate)). See [approval-gate.md](approval-gate.md).
 
 ### Standard-library hooks
 

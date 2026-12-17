@@ -72,8 +72,6 @@ See [approval-gate.md](approval-gate.md) for how these are used.
 **`submissions`**: one attempt to send a package.
 `id`, `application_id`, `package_id`, `approval_id`, `method` (`automation`, `user`, `email`), `started_at`, `finished_at`, `result` (`confirmed`, `unconfirmed`, `failed`), `evidence_dir`, `detail`.
 
-<!-- verify: package_hash fields and approval/submission flow against the committed approval module -->
-
 ### Decisions, rules, notes and run log
 
 **`decisions`**: questions waiting for the user, and their answers.
