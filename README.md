@@ -138,6 +138,7 @@ Claude offers to start it as soon as your data home exists (`uv run ajs dashboar
 ![Dashboard home](docs/screenshots/dashboard.png)
 ![Offers](docs/screenshots/offers.png)
 ![An application package waiting for approval](docs/screenshots/approval-detail.png)
+![Your CV facts, confirmed and unconfirmed](docs/screenshots/cv.png)
 
 *Screenshots use the fictional `showcase` demo data (`uv run ajs demo load showcase --home /tmp/ajs-demo`). The numbers are invented and say nothing about real results. The dashboard pages are in English; the conversation with Claude follows your language.*
 

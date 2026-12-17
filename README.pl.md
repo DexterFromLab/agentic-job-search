@@ -131,6 +131,7 @@ Claude zaproponuje uruchomienie panelu zaraz po utworzeniu katalogu danych (`uv 
 ![Panel](docs/screenshots/dashboard.png)
 ![Oferty](docs/screenshots/offers.png)
 ![Paczka aplikacyjna czekająca na akceptację](docs/screenshots/approval-detail.png)
+![Fakty z Twojego CV, potwierdzone i niepotwierdzone](docs/screenshots/cv.png)
 
 *Zrzuty pokazują fikcyjne dane demonstracyjne `showcase`. Liczby są wymyślone i nic nie mówią o prawdziwych wynikach. Strony panelu są po angielsku; rozmowa z Claude toczy się w Twoim języku.*
 

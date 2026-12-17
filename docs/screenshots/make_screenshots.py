@@ -27,6 +27,7 @@ PAGES = {
     "applications.png": "/applications",
     "approvals.png": "/approvals",
     "approval-detail.png": "/approvals/1",
+    "cv.png": "/cv",
     "metrics.png": "/metrics",
 }
 
@@ -48,6 +49,10 @@ def main() -> int:
         home = Path(tmp) / "home"
         env = {**os.environ, "AJS_HOME": str(home)}
         ajs("demo", "load", "showcase", "--home", str(home), env=env)
+        # In the story, Alex answers the open question about the Airflow fact ("yes, true"),
+        # so the CV version passes its claim audit and can go into a package.
+        ajs("cv", "confirm", "bw-airflow", "--evidence", "confirmed by the fictional candidate (demo)", env=env)
+        ajs("cv", "audit", "1", env=env)
         # Seal the showcase draft (application 8, CV version 1, its rendered letter) so the
         # approval page has something to show. Approving stays a manual step in the browser.
         letter = home / "artifacts" / "letters" / "8" / "1" / "letter.md"
