@@ -30,7 +30,7 @@ Set `live_status: "live"` only when you saw the job on the employer's page or AT
 
 ## Salary units
 
-Never infer the period (hour, day, month, year) or the basis (gross, net). Read them from the posting or the source's documented fields.
+Never guess the period (hour, day, month, year) or the basis (gross, net). Read them from the posting or the source's documented fields; leave them empty when they are not stated. The program marks a period it reads from the amounts as inferred, and only when exactly one period fits.
 
 | The posting shows | Record |
 |---|---|

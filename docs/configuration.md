@@ -32,6 +32,7 @@ The project's permission rules in `.claude/settings.json` pre-allow reading and 
 | `AJS_PRIVACY_DENYLIST` | privacy scanner | Path of a private denylist file (used when `--denylist` is not given; `git config ajs.denylist` is the fallback). |
 | `AJS_SUBMIT_WAIT_SECONDS` | browser module | Seconds to wait for a confirmation after the final click (default 25, minimum 1). For tests. |
 | `AJS_BROWSER_HEADLESS` | browser module | `1` runs the automation browser without a window. For tests and CI; in normal use the window stays visible so you see what happens. |
+| `AJS_DEBUG` | `ajs` | `1` prints the full traceback of an unexpected error. Without it, such an error exits with code 1 and a short message. |
 | `AJS_ALLOW_HOME_INSIDE_REPO` | `ajs` | `1` disables the "data home inside a git repository" check. For the test suite only; unsupported for real data. |
 
 The dashboard port is not an environment variable: use `uv run ajs dashboard start --port N` (default 8765). The dashboard always binds to `127.0.0.1`.

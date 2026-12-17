@@ -60,7 +60,7 @@ A gap the candidate might close with a fact you do not know is a question for th
 - Maximum below the floor, unit known: hard blocker.
 - Range straddles the floor: no blocker. Write "range partly below your minimum (X–Y vs Z)" in gaps, so the user sees it.
 - Unknown unit or no salary: no blocker; write it as a gap.
-- Never infer the period or gross/net from the size of the number.
+- Never guess the period or gross/net yourself. When a posting states no period, the program may read one from the size of the amounts only when exactly one period fits, and marks it as inferred; treat such a comparison with the floor as a caveat for the user, never as a hard blocker.
 
 ## Fields to write
 

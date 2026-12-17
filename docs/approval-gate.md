@@ -69,11 +69,22 @@ Answers file: a JSON list of `{question, answer, source, required}`, plus option
 
 `ajs apply answers-template --app APP` drafts the file from `ajs apply inspect --app APP`.
 
+Prepare also refuses (exit code 2):
+
+- a CV version whose claim audit was not run or has flags you did not accept, or whose ATS text check failed;
+- a letter with claim flags you did not accept;
+- a company you stopped (`ajs companies stop`);
+- a LinkedIn or XING target: you apply there yourself;
+- an application that was sent or may have been: its status, sending date, history or an earlier sending attempt says so.
+
+Only you accept a claim flag, for one CV version or letter, with your reason: `ajs cv audit V --accept --reason "<your words>"`. The approval page lists accepted flags as warnings. Problems in form answers are warnings on the approval page, not refusals, because answers such as a notice period cannot be checked against the CV.
+
 ### What cancels an approval
 
 - Any change to a packaged file: the hash recomputed from disk differs from the approved hash. This is checked when the page is shown, when you approve, before the browser opens, and again right before the click.
 - A new package for the same application. The old one is superseded.
 - Revoking it on the approval page.
+- Stopping the company (`ajs companies stop`): unused approvals of its drafts are withdrawn, and the gate refuses its packages until you lift the stop.
 - Using it once: a sending, or `mark-sent` with a `user_submits` approval.
 - An approval for automation, used while autonomy is not `submit_with_approval`. Such an approval is never usable.
 

@@ -16,13 +16,13 @@ Conventions:
 ### Companies and offers
 
 **`companies`**: employers and agencies.
-`id`, `name`, `website`, `careers_url`, `linkedin_url`, `hq_country`, `hq_city`, `timezone` (IANA), `size_bucket`, `employees_estimate`, `company_type`, `industry`, `tech_stack`, `financials`, `development_direction`, `reputation_summary`, `remote_policy`, `notes`, `group_name` (corporate group: the per-company application limit counts the whole group when set), `region`, `locations`, `careers_system` (for example `greenhouse`, `lever`, `own site`), `careers_checked_at`, `open_total`, `open_fit`, `created_at`, `updated_at`.
+`id`, `name`, `website`, `careers_url`, `linkedin_url`, `hq_country`, `hq_city`, `timezone` (IANA), `size_bucket`, `employees_estimate`, `company_type`, `industry`, `tech_stack`, `financials`, `development_direction`, `reputation_summary`, `remote_policy`, `notes`, `group_name` (corporate group: the per-company application limit counts the whole group when set), `stop_reason` and `stopped_at` (the user's stop: while set, the plan skips the company and new applications and packages are refused; changed only with `ajs companies stop` and `ajs companies resume`), `region`, `locations`, `careers_system` (for example `greenhouse`, `lever`, `own site`), `careers_checked_at`, `open_total`, `open_fit`, `created_at`, `updated_at`.
 
 **`careers_snapshots`**: one check of a company's careers page.
 `id`, `company_id`, `taken_at`, `open_total`, `open_fit`, `method` (`api:<system>`, `html`, `browser`, `manual`), `url`, `ok` (false = could not count), `note`, `fit_titles` (JSON).
 
 **`offers`**: job postings.
-`id`, `company_id` (end client; NULL when confidential), `agency_id` (intermediary), `duplicate_of_id` (manually linked repost), `title`, `url` (normalized, without tracking parameters), `source`, `category` (free text), `seniority`, `description`, `responsibilities`, `requirements`, `tech_stack`, `location`, `country`, `language` (of the posting), `remote_mode`, `timezone`, `work_hours_note`, `contract_type`, `salary_min`, `salary_max`, `salary_currency`, `salary_period` (missing = month), `salary_basis` (net/gross), `salary_monthly_min`, `salary_monthly_max`, `salary_monthly_currency` (derived: period and currency conversion only, no taxes, in `compensation.currency`), `triage_status`, `posted_at`, `deadline_at`, `found_at`, `external_id` (job id in the source system), `fingerprint` (normalized company, title and location, used for deduplication), `content_hash` (sha256 of the posting text, to notice edits), `live_status`, `last_checked_at`, `notes`, `user_exception` (the user's reason for planning this offer despite its evaluation), `created_at`, `updated_at`.
+`id`, `company_id` (end client; NULL when confidential), `agency_id` (intermediary), `duplicate_of_id` (manually linked repost), `title`, `url` (normalized, without tracking parameters), `source`, `category` (free text), `seniority`, `description`, `responsibilities`, `requirements`, `tech_stack`, `location`, `country`, `language` (of the posting), `remote_mode`, `timezone`, `work_hours_note`, `contract_type`, `salary_min`, `salary_max`, `salary_currency`, `salary_period` (as stated; empty when the posting states none), `salary_period_inferred` (the period read from the size of the amounts when the posting states none, only when exactly one period fits; otherwise the monthly values stay empty), `salary_basis` (net/gross), `salary_monthly_min`, `salary_monthly_max`, `salary_monthly_currency` (derived: period and currency conversion only, no taxes, in `compensation.currency`), `triage_status`, `posted_at`, `deadline_at`, `found_at`, `external_id` (job id in the source system), `fingerprint` (normalized company, title and location, used for deduplication), `content_hash` (sha256 of the posting text, to notice edits), `live_status`, `last_checked_at`, `notes`, `user_exception` (the user's reason for planning this offer despite its evaluation), `created_at`, `updated_at`.
 
 **`tags`**, **`company_tags`**, **`offer_tags`**: tags (`name`, `kind`) and their links to companies and offers.
 
@@ -37,7 +37,7 @@ Conventions:
 ### Evaluations
 
 **`evaluations`**: fit of an offer against the profile. The latest row per offer is the current evaluation; older rows are kept.
-`id`, `offer_id`, `grade` (A, B, C, X), `score` (0–100, optional), `reasons`, `strengths`, `gaps`, `hard_blockers` (JSON list; each blocker should quote the posting), `cv_track`, `evaluator`, `rubric_version`, `created_at`.
+`id`, `offer_id`, `grade` (A, B, C, X), `score` (0–100, optional), `reasons`, `strengths`, `gaps`, `hard_blockers` (JSON list; each blocker quotes the posting), `cv_track`, `evaluator`, `rubric_version`, `exclusions_sha256` (fingerprint of the profile exclusions the grade was made with; `ajs plan build` lists grades made with other exclusions under `needs_reevaluation`), `created_at`.
 
 ### CV versions
 
@@ -48,6 +48,7 @@ Conventions:
 
 **`applications`**: one application to one offer.
 `id`, `offer_id`, `status`, `applied_at`, `channel`, `cv_version_id`, `expected_salary_text` (what was stated to the employer), `mail_thread_id`, `next_action`, `next_action_at`, `notes`, `cover_text` (text to paste into a form; each `## Title` section is a separate field), `created_at`, `updated_at`.
+An application counts as sent when its status, its `applied_at` or its history says so (`services.applications.sent_evidence`); the duplicate-send check reads all three. Moving a sent application back to `draft` corrects the record: it needs `--actor user` and a summary of the user's words, and clears `applied_at`. A withdrawal after sending keeps `applied_at`.
 
 **`application_events`**: the history of an application. Every status change writes an entry.
 `id`, `application_id`, `at`, `type`, `from_status`, `to_status`, `summary`, `recruiter_id`, `message_id` (e-mail that caused it), `calendar_event_id`, `actor`, `created_at`.
@@ -148,4 +149,4 @@ See [approval-gate.md](approval-gate.md) for how these are used.
 1. Change `ajs/models.py` (and `ajs/labels.py` for new vocabulary values).
 2. Add an Alembic revision in `migrations/versions/` that produces exactly the same schema.
 3. Run the tests (`uv run pytest tests/core`); one of them compares the migrated schema with the models.
-4. Users upgrade with `uv run ajs db migrate` (`ajs doctor` says when it is needed; back up first with `ajs db backup`).
+4. Users upgrade without a step of their own: every command migrates the database first, after copying a non-empty one to `<data home>/backups/ajs-<timestamp>-pre-<revision>.db`. `uv run ajs db migrate` does the same explicitly. A database made by a newer version is refused untouched, with a request to update the project.

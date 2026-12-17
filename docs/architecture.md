@@ -58,7 +58,7 @@ flowchart TB
 | `ajs/models.py`, `ajs/labels.py`, `migrations/` | SQLModel tables, allowed vocabulary values with plain-language labels, Alembic migrations. |
 | `ajs/services/` | The only code that changes recruitment state: offers, companies, research notes, evaluations, plan, applications, documents (CV versions and letters), packages and approvals, inbox, interviews, decisions, local rules, session notes, run log, metrics, maintenance. |
 | `ajs/cli/` | The `ajs` command: one module per command group, each calling services. |
-| `ajs/api/` | Local REST API (JSON) for reads and non-privileged writes. Packages, approvals and submissions are not exposed. |
+| `ajs/api/` | Local REST API (JSON) for reads and non-privileged writes. Packages, approvals and submissions are not exposed. Records with history (offers, applications, companies, interviews, evaluations, decisions, rules, session notes) cannot be deleted; offers are archived (`POST /api/offers/{id}/archive`). |
 | `ajs/web/`, `ajs/templates/`, `ajs/static/` | The dashboard: server-rendered Jinja2 pages with htmx, Pico CSS and Chart.js vendored (no build step, works offline). |
 | `ajs/cv/` | Master CV schema and validation, CV import, variants, rendering (LaTeX, headless Chromium or HTML), checks of user-printed PDFs, ATS text check, claim audit. |
 | `ajs/sources/` | Adapters for public job boards of applicant tracking systems, polite HTTP, liveness checks. |

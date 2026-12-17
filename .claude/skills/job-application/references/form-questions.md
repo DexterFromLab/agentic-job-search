@@ -4,8 +4,8 @@ Read this before writing the answers file for a package. Every answer is a claim
 
 ## Sources of answers, in order
 
-1. `standard_answers` in the profile (notice period, earliest start, work authorization, salary expectation wording, relocation, and others the user confirmed).
-2. Confirmed master CV facts (years per domain, skills with their levels, languages, certificates).
+1. Confirmed master CV facts, for anything about experience: years per domain, skills with their levels, languages, certificates.
+2. `standard_answers` in the profile, for logistics the user confirmed: notice period, earliest start, work authorization, salary expectation wording, relocation. They never state experience or skills.
 3. The user, for anything else. Never fill a gap with a guess.
 
 ## Question types

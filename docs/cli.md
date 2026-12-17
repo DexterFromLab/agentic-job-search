@@ -7,20 +7,11 @@ The reference below is generated from the commands' own `--help` output; see [Re
 ## Conventions
 
 - **Machine output.** Every command accepts `--json` (before or after the command name) and then prints JSON. Claude uses it whenever it parses output.
-- **Exit codes.** `0` success; `1` the input needs fixing (the message says what); `2` blocked by a policy (for example the per-company limit, or an attempt to raise `policies.autonomy`). A policy block is not worked around: the message explains what the policy protects and what the allowed alternative is.
+- **Exit codes.** `0` success; `1` the input needs fixing (the message says what); `2` blocked by a policy (for example the per-company limit, a stopped company, an attempt to raise `policies.autonomy`, or a password, code or key typed into a note, rule or decision; the message names the rule, never the value). A policy block is not worked around: the message explains what the policy protects and what the allowed alternative is.
 - **Data home.** Commands use the data home from `AJS_HOME`, the `.ajs-home` pointer file, or `~/agentic-job-search-data` (see [configuration.md](configuration.md)). Most commands need `ajs init` first; `ajs status` and `ajs doctor` also work before that.
 - **Input files.** Commands that import data (`offers add`, `eval import`, `research add`, `validate …`) read JSON from a file or from standard input (`-`). Working files belong in `<data home>/drafts/`, never in the repository.
 - **Read-only SQL.** `ajs db query "SELECT …"` runs on a read-only connection. There is no command for raw writes.
 - **History.** Commands that change an application accept `--actor` (`agent` by default; `user` when you told Claude about something you did) and write an entry to the application's history.
-
-## Commands documented elsewhere and not in this build yet
-
-| Command | Purpose | Documentation |
-|---|---|---|
-| `ajs apply prepare\|status\|fill\|submit\|mark-sent` | Application packages, the approval gate and sending | [approval-gate.md](approval-gate.md) |
-| `ajs privacy scan [--staged\|--path P\|--history] [--denylist FILE]` | Repository privacy scan (available now as `.venv/bin/python -I ajs/privacy/scan.py`) | [CONTRIBUTING.md](../CONTRIBUTING.md#privacy-pre-commit-hook) |
-
-<!-- verify: `ajs apply` and `ajs privacy` were not registered in the CLI at the time of writing; regenerate this page and remove this section once they are -->
 
 <!-- BEGIN GENERATED -->
 
@@ -34,7 +25,7 @@ The reference below is generated from the commands' own `--help` output; see [Re
 | [`ajs dashboard`](#ajs-dashboard) | start, stop or check the local dashboard (http://127.0.0.1) |
 | [`ajs profile`](#ajs-profile) | show or change preferences and policies (profile.yaml) |
 | [`ajs offers`](#ajs-offers) | job offers: add (deduplicated), list, show, update, archive |
-| [`ajs companies`](#ajs-companies) | companies: add (deduplicated by name), list, show, update |
+| [`ajs companies`](#ajs-companies) | companies: add (deduplicated by name), list, show, update, stop, resume |
 | [`ajs research`](#ajs-research) | research notes about employers: store the researcher's file, list |
 | [`ajs eval`](#ajs-eval) | offer evaluations: export batches, import results, add, list |
 | [`ajs plan`](#ajs-plan) | application plan built from evaluations and policies |
@@ -50,8 +41,10 @@ The reference below is generated from the commands' own `--help` output; see [Re
 | [`ajs salary`](#ajs-salary) | salary helpers (no taxes, no network) |
 | [`ajs demo`](#ajs-demo) | load fictional example data into a separate data home |
 | [`ajs cv`](#ajs-cv) | master CV, CV versions per offer, rendering, ATS check, claim audit, cover letters |
+| [`ajs apply`](#ajs-apply) | application packages, the dashboard approval, filling and sending forms |
 | [`ajs report`](#ajs-report) | search analytics: funnel, cohorts, segments (read-only) |
 | [`ajs sources`](#ajs-sources) | public job boards (applicant tracking systems): list, detect, fetch offers, check liveness |
+| [`ajs privacy`](#ajs-privacy) | check files for secrets and private data |
 
 ## Reference
 
@@ -321,7 +314,7 @@ options:
 ```text
 usage: ajs companies [-h] [--json] ACTION ...
 
-companies: add (deduplicated by name), list, show, update
+companies: add (deduplicated by name), list, show, update, stop, resume
 
 positional arguments:
   ACTION
@@ -329,6 +322,9 @@ positional arguments:
     list      list companies
     show      a company with its offers, notes and applications
     update    change fields
+    stop      the user does not want to apply to this company any more: the plan skips it, new
+              applications and packages are refused, unused approvals of its drafts are withdrawn
+    resume    lift a stop; only on the user's explicit word (--actor user)
 
 options:
   -h, --help  show this help message and exit
@@ -386,6 +382,36 @@ options:
   --json           machine-readable JSON output
   --set KEY=VALUE
   --data FILE|-    JSON object with fields
+```
+
+#### `ajs companies stop`
+
+```text
+usage: ajs companies stop [-h] [--json] --reason REASON [--actor ACTOR] id
+
+positional arguments:
+  id
+
+options:
+  -h, --help       show this help message and exit
+  --json           machine-readable JSON output
+  --reason REASON  the user's reason, in their words
+  --actor ACTOR    who decided: user (default; the user told you) or agent
+```
+
+#### `ajs companies resume`
+
+```text
+usage: ajs companies resume [-h] [--json] --reason REASON [--actor ACTOR] id
+
+positional arguments:
+  id
+
+options:
+  -h, --help       show this help message and exit
+  --json           machine-readable JSON output
+  --reason REASON  what the user said
+  --actor ACTOR    must be 'user': lifting a stop is the user's decision
 ```
 
 ### `ajs research`
@@ -461,7 +487,7 @@ options:
 
 ```text
 usage: ajs eval export [-h] [--json] [--status STATUS] [--batch-size BATCH_SIZE] [--out OUT]
-                       [--limit LIMIT] [--include-evaluated]
+                       [--limit LIMIT] [--include-evaluated] [--stale]
 
 options:
   -h, --help            show this help message and exit
@@ -471,12 +497,16 @@ options:
   --out OUT             output folder (default: <data home>/drafts/evaluations/<YYYY-MM-DD>)
   --limit LIMIT         at most this many offers
   --include-evaluated   also offers that already have an evaluation
+  --stale               only offers whose current evaluation was made with other profile
+                        exclusions than now (the ones `ajs plan build` lists as needing re-
+                        evaluation)
 ```
 
 #### `ajs eval import`
 
 ```text
-usage: ajs eval import [-h] [--json] [--batch BATCH] [--strict] [--evaluator EVALUATOR] file
+usage: ajs eval import [-h] [--json] [--batch BATCH] [--allow-partial] [--evaluator EVALUATOR]
+                       file
 
 positional arguments:
   file                  result JSON (list, or {batch_id, evaluations}); - = standard input
@@ -486,7 +516,8 @@ options:
   --json                machine-readable JSON output
   --batch BATCH         the exported batch file (found automatically next to the result by
                         batch_id)
-  --strict              fail when a requested offer has no evaluation
+  --allow-partial       store the rows even when some requested offers of the batch have no
+                        evaluation (default: refuse)
   --evaluator EVALUATOR
                         who evaluated (e.g. job-evaluator)
 ```
@@ -548,7 +579,10 @@ Shortlist from the latest evaluations: grade at least policies.min_grade_to_appl
 hard blockers, offer still open, no application yet, within the per-company (or group) limit and
 the reapply cooldown. Offers the user marked as an exception (`ajs offers update ID --set
 user_exception='REASON'`) are included regardless of grade and blockers. Profile exclusions are
-judged by the evaluator, not by text matching here.
+judged by the evaluator, not by text matching here: offers graded X because of an exclusion are
+listed as skipped, and offers graded with other exclusions than the profile has now are listed as
+needing re-evaluation (`ajs eval export --stale`). Pay is compared with
+compensation.minimum_monthly only in the profile currency and when the salary period is known.
 
 options:
   -h, --help       show this help message and exit
@@ -713,15 +747,17 @@ options:
 #### `ajs inbox record`
 
 ```text
-usage: ajs inbox record [-h] [--json] --message-id MESSAGE_ID --kind KIND [--thread-id THREAD_ID]
-                        [--provider PROVIDER] [--app APPLICATION_ID] [--from SENDER]
-                        [--subject SUBJECT] [--summary SUMMARY] [--received-at RECEIVED_AT]
-                        [--actor ACTOR]
+usage: ajs inbox record [-h] [--json] [--message-id MESSAGE_ID] --kind KIND
+                        [--thread-id THREAD_ID] [--provider PROVIDER] [--app APPLICATION_ID]
+                        [--from SENDER] [--subject SUBJECT] [--summary SUMMARY]
+                        [--received-at RECEIVED_AT] [--actor ACTOR]
 
 options:
   -h, --help            show this help message and exit
   --json                machine-readable JSON output
   --message-id MESSAGE_ID
+                        provider message id; optional with --provider manual (pasted e-mails get a
+                        stable id from their content)
   --kind KIND           rejection, invitation, acknowledgement, question, offer, security, other
   --thread-id THREAD_ID
   --provider PROVIDER   gmail, manual, other
@@ -1211,15 +1247,16 @@ options:
 #### `ajs validate evaluations`
 
 ```text
-usage: ajs validate evaluations [-h] [--json] [--batch BATCH] file
+usage: ajs validate evaluations [-h] [--json] [--batch BATCH] [--allow-partial] file
 
 positional arguments:
-  file           JSON file, - = standard input
+  file             JSON file, - = standard input
 
 options:
-  -h, --help     show this help message and exit
-  --json         machine-readable JSON output
-  --batch BATCH  exported batch file, to check coverage
+  -h, --help       show this help message and exit
+  --json           machine-readable JSON output
+  --batch BATCH    exported batch file, to check coverage
+  --allow-partial  report requested offers without an evaluation as a warning instead of an error
 ```
 
 #### `ajs validate offers`
@@ -1299,7 +1336,7 @@ options:
 #### `ajs demo load`
 
 ```text
-usage: ajs demo load [-h] [--json] [--home HOME] [--force] [--engine {auto,latex,html}]
+usage: ajs demo load [-h] [--json] [--home HOME] [--force] [--engine {auto,latex,browser,html}]
                      {developer,accountant,automation-technician,career-starter,showcase}
 
 positional arguments:
@@ -1311,8 +1348,9 @@ options:
   --json                machine-readable JSON output
   --home HOME           new empty folder outside any git repository, e.g. /tmp/ajs-demo
   --force               replace a demo home created earlier by `ajs demo load`
-  --engine {auto,latex,html}
-                        CV rendering for showcase (auto: PDF when pdflatex is installed)
+  --engine {auto,latex,browser,html}
+                        CV rendering for showcase (auto: LaTeX, else the browser module, else HTML
+                        only)
 ```
 
 ### `ajs cv`
@@ -1328,9 +1366,14 @@ positional arguments:
               text
     validate  check profile/master-cv.yaml
     show      list the facts of the master CV
+    confirm   mark master CV facts as confirmed by the user (only the confirmed flag and evidence
+              change)
     variant   validate a variant spec against the master CV and store it as a CV version
     list      CV versions
     render    render a CV version into artifacts/cv/<id>/ (ATS check and audit included)
+    attach-pdf
+              register a PDF the user saved from the HTML CV (browser: Print → Save as PDF); ATS
+              check and audit included
     ats-check
               check that the PDF reads well in applicant tracking systems
     audit     claim audit against the master CV
@@ -1375,6 +1418,23 @@ options:
   --unconfirmed  only facts the user has not confirmed yet
 ```
 
+#### `ajs cv confirm`
+
+```text
+usage: ajs cv confirm [-h] [--json] [--children] [--evidence EVIDENCE] ID [ID ...]
+
+Run only after the user said these facts are true and they can talk about them in an interview.
+
+positional arguments:
+  ID                   fact ids from `ajs cv show --unconfirmed`
+
+options:
+  -h, --help           show this help message and exit
+  --json               machine-readable JSON output
+  --children           also confirm the bullets of the given roles and projects
+  --evidence EVIDENCE  how it was confirmed, e.g. "confirmed by the user in chat on 2026-01-15"
+```
+
 #### `ajs cv variant`
 
 ```text
@@ -1402,7 +1462,7 @@ options:
 #### `ajs cv render`
 
 ```text
-usage: ajs cv render [-h] [--json] [--engine {auto,latex,html}] version
+usage: ajs cv render [-h] [--json] [--engine {auto,latex,browser,html}] version
 
 positional arguments:
   version
@@ -1410,9 +1470,30 @@ positional arguments:
 options:
   -h, --help            show this help message and exit
   --json                machine-readable JSON output
-  --engine {auto,latex,html}
-                        auto: PDF when pdflatex is installed, else HTML; latex: PDF required;
-                        html: HTML only
+  --engine {auto,latex,browser,html}
+                        auto: PDF with LaTeX when pdflatex is installed, else with the browser
+                        module (headless Chromium) when installed, else HTML only; latex, browser:
+                        PDF with that engine, required; html: HTML only
+```
+
+#### `ajs cv attach-pdf`
+
+```text
+usage: ajs cv attach-pdf [-h] [--json] version file
+
+For users without LaTeX or the browser module: the user opens artifacts/cv/<id>/cv.html in their
+browser, prints it with 'Save as PDF' and gives the file. It is copied to artifacts/cv/<id>/cv.pdf
+when it is a PDF whose text matches the CV (page headers and footers are tolerated). Exit 1: not a
+PDF or the wrong file; exit 2: the version was sent, is locked or is in a sealed package (create a
+new version).
+
+positional arguments:
+  version
+  file        the PDF file the user saved
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON output
 ```
 
 #### `ajs cv ats-check`
@@ -1432,6 +1513,7 @@ options:
 
 ```text
 usage: ajs cv audit [-h] [--json] [--file FILE] [--letter APP] [--number NUMBER] [--sent]
+                    [--accept] [--reason REASON]
                     [version]
 
 positional arguments:
@@ -1445,6 +1527,10 @@ options:
   --number NUMBER  with --letter: letter number (default: newest)
   --sent           re-check every sent CV version and letter against the current master CV
                    (nothing is stored)
+  --accept         with VERSION or --letter: record that the user read the claim errors and
+                   accepts them (only after the user's yes; unconfirmed facts cannot be accepted,
+                   confirm them instead)
+  --reason REASON  with --accept: why the user accepts the flags, in their words
 ```
 
 #### `ajs cv letter`
@@ -1463,6 +1549,151 @@ options:
                         language)
   --footer-note FOOTER_NOTE
                         id of a footer note from the master CV, e.g. a consent clause
+```
+
+### `ajs apply`
+
+```text
+usage: ajs apply [-h] [--json] ACTION ...
+
+application packages, the dashboard approval, filling and sending forms
+
+positional arguments:
+  ACTION
+    prepare         seal the package (CV, letter, answers, form link) and ask the user to approve
+                    it
+    status          package, seal, approval and what has to happen next
+    inspect         (browser) list the form's fields, captcha, login wall; never clicks or submits
+    answers-template
+                    draft an answers file from the last `inspect --app` result
+    fill            (browser) fill the approved package's form for the user to check and send;
+                    never sends
+    submit          (browser) send an approved package once (needs submit_with_approval and an
+                    approval for the assistant)
+    mark-sent       record that the user sent it (their approval or their own words); never clicks
+
+options:
+  -h, --help        show this help message and exit
+  --json            machine-readable JSON output
+```
+
+#### `ajs apply prepare`
+
+```text
+usage: ajs apply prepare [-h] [--json] --cv-version CV_VERSION [--letter LETTER]
+                         [--answers ANSWERS] [--target-url TARGET_URL]
+                         app
+
+Copy and seal what would be sent; the user approves it in the dashboard.
+
+Answers file (JSON list, one item per form question):
+  {"question": "Notice period", "answer": "1 month", "source": "standard_answers", "required": true}
+  {"question": "Why this role?", "answer": "…", "source": "agent_draft", "confirmed": true, "required": false}
+  {"question": "I agree to the processing of my data for this recruitment", "kind": "consent",
+   "consent": "required", "answer": true, "source": "policy", "required": true}
+source: standard_answers | master_cv | user | policy | agent_draft (confirmed=true once the user agreed).
+kind: text (default) | choice | checkbox | consent | file. Optional: field (exact label), options, max_length, note.
+Refused with exit code 2: a required question drafted by the assistant and not confirmed, a required
+question without an answer, an optional consent ticked against policies.optional_consents.
+
+positional arguments:
+  app                   application id
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable JSON output
+  --cv-version CV_VERSION
+                        CV version id (its PDF is copied into the package)
+  --letter LETTER       cover letter file (.pdf, .txt or .md)
+  --answers ANSWERS     answers file (JSON, see above)
+  --target-url TARGET_URL
+                        address of the employer's application form (default: the offer link)
+```
+
+#### `ajs apply status`
+
+```text
+usage: ajs apply status [-h] [--json] app
+
+positional arguments:
+  app
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON output
+```
+
+#### `ajs apply inspect`
+
+```text
+usage: ajs apply inspect [-h] [--json] [--app APP] [url]
+
+positional arguments:
+  url         form address (or use --app)
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON output
+  --app APP   application id: uses the package's form link and saves the result in drafts/forms/
+```
+
+#### `ajs apply answers-template`
+
+```text
+usage: ajs apply answers-template [-h] [--json] --app APP [--from SOURCE] [--out OUT] [--force]
+
+options:
+  -h, --help     show this help message and exit
+  --json         machine-readable JSON output
+  --app APP
+  --from SOURCE  inspect output file (default: drafts/forms/<app>.json)
+  --out OUT      where to write (default: drafts/answers/<app>.json)
+  --force        overwrite an existing answers file
+```
+
+#### `ajs apply fill`
+
+```text
+usage: ajs apply fill [-h] [--json] [--close] app
+
+positional arguments:
+  app
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON output
+  --close     close the window after filling (default: leave it open for the user)
+```
+
+#### `ajs apply submit`
+
+```text
+usage: ajs apply submit [-h] [--json] app
+
+positional arguments:
+  app
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON output
+```
+
+#### `ajs apply mark-sent`
+
+```text
+usage: ajs apply mark-sent [-h] [--json] [--user-reported USER_REPORTED] [--message-id MESSAGE_ID]
+                           app
+
+positional arguments:
+  app
+
+options:
+  -h, --help            show this help message and exit
+  --json                machine-readable JSON output
+  --user-reported USER_REPORTED
+                        what the user said, e.g. "sent it on the employer's site on 2027-01-12"
+  --message-id MESSAGE_ID
+                        confirmation e-mail for an automated sending that was not confirmed
 ```
 
 ### `ajs report`
@@ -1634,6 +1865,41 @@ options:
   --all-open         every offer that is new, shortlisted or applied and not already expired
   --limit LIMIT      check at most N offers, least recently checked first (default 100)
   --timeout TIMEOUT  seconds per request (default 20)
+```
+
+### `ajs privacy`
+
+```text
+usage: ajs privacy [-h] [--json] ACTION ...
+
+check files for secrets and private data
+
+positional arguments:
+  ACTION
+    scan      scan the repository, a path, the staged changes or the whole git history
+
+options:
+  -h, --help  show this help message and exit
+  --json      machine-readable JSON output
+```
+
+#### `ajs privacy scan`
+
+```text
+usage: ajs privacy scan [-h] [--json] [--staged | --history | --path PATH] [--denylist DENYLIST]
+                        [--quiet]
+
+Scan for secrets, personal data, private paths and denylisted strings. Exit 0: nothing blocking;
+2: blocking findings.
+
+options:
+  -h, --help           show this help message and exit
+  --json               machine-readable JSON output
+  --staged             scan the git index (pre-commit)
+  --history            scan all blobs and commit metadata in git history
+  --path PATH          scan a file or directory (default: tracked + untracked-not-ignored files)
+  --denylist DENYLIST  private denylist file (kept outside the repository)
+  --quiet              print only the summary line
 ```
 
 <!-- END GENERATED -->
