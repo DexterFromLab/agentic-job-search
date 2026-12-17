@@ -48,6 +48,13 @@ def enclosing_git_worktree(path: Path) -> Path | None:
 def validate_home(path: Path, *, allow_inside_repo: bool = False) -> Path:
     """Refuse data homes inside a git repository (private data must never be committable)."""
     path = path.expanduser().resolve()
+    odd = sorted({c for c in str(path) if c in "?#"})
+    if odd:
+        # The database address is a URL (sqlite:///…): these characters would cut the path short.
+        raise UnsafeDataHome(
+            f"Refusing to use {path} as the data home: its path contains {' and '.join(repr(c) for c in odd)}. "
+            "Choose a folder whose path has no '?' or '#', e.g. ~/agentic-job-search-data."
+        )
     tree = enclosing_git_worktree(path)
     if tree is not None and not allow_inside_repo:
         raise UnsafeDataHome(

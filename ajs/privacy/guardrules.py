@@ -169,10 +169,14 @@ _SECRET_RES = [
         r"Library/(?:Application Support/(?:Google/Chrome|Firefox|Chromium|BraveSoftware|Microsoft Edge)"
         r"|Cookies|Keychains|Safari)\b",
         r"AppData[/\\](?:Local|Roaming)[/\\](?:Google|Mozilla|Microsoft[/\\]Edge|BraveSoftware)",
-        r"(?i:cookies)\.(?:sqlite|txt|json|db)\b|(?:^|[/\\\s'\"])Cookies(?:-journal)?(?=$|[\s'\";|&)])",
+        r"cookies\.(?:sqlite|txt|json|db)\b|[/\\]cookies(?:-journal)?(?=$|[\s'\";|&)/])",
         r"Login Data|\blogins\.json\b|\bkey[34]\.db\b|Web Data|\.local/share/keyrings|\.kdbx\b",
     )
 ]
+# Paths on macOS and on Windows drives under WSL ignore letter case, so every path rule does too.
+_SECRET_RES = [re.compile(p.pattern, re.IGNORECASE) for p in _SECRET_RES]
+# A bare "Cookies" (Chromium's cookie database file) is matched case-sensitively: "cookies" is an ordinary word.
+_SECRET_RES.append(re.compile(r"(?:^|[\s'\"])Cookies(?:-journal)?(?=$|[\s'\";|&)])"))
 _APPROVAL_RE = re.compile(r"/approv(?:als|e)(?![\w.-])", re.IGNORECASE)
 _NET_RE = re.compile(
     r"\b(?:curl|wget|xh|aria2c|httpie|curlie|hurl|ncat|netcat|socat|telnet|lynx|w3m|elinks|requests|urllib3?|"
@@ -208,13 +212,15 @@ _PRODUCT_TOP = {
     "CLAUDE.md", ".claude", "ajs", "methodology", "migrations", "templates", "tests", ".githooks", "sources",
     "docs", "examples", "pyproject.toml", "uv.lock", "alembic.ini", ".gitignore", "LICENSE",
 }
+_PRODUCT_TOP_FOLDED = {name.casefold() for name in _PRODUCT_TOP}
 _CACHE_PARTS = {"__pycache__", ".pytest_cache", ".ruff_cache", ".mypy_cache"}
 _PRIVATE_RE = re.compile(
     r"(?:^|/)(?:profile|master-cv)\.ya?ml$"
     r"|\.(?:db|db3|sqlite|sqlite3)(?:-wal|-shm|-journal)?$|\.db-[^/]*$"
     r"|(?:^|/)\.env(?:\.[^/]*)?$|\.(?:pem|key|p12|pfx|kdbx)$|(?:^|/)id_(?:rsa|dsa|ecdsa|ed25519)"
     r"|(?:^|/)browser-profile(?:/|$)|^(?:agentic-job-search-data|data|artifacts|backups)(?:/|$)"
-    r"|(?i:cookies)|(?:^|/)\.ajs-home$|\.jsonl$|\.(?:pdf|docx?|odt|rtf)$"
+    r"|cookies|(?:^|/)\.ajs-home$|\.jsonl$|\.(?:pdf|docx?|odt|rtf)$",
+    re.IGNORECASE,
 )
 _MANAGED_AREAS = ("state", "artifacts", "backups", "run", "browser-profile")
 _DELETE_PROTECTED = ("profile", "state", "artifacts", "backups", "browser-profile")
@@ -228,11 +234,22 @@ def _real(path) -> str:
 
 
 def _inside(path: str, base: str) -> bool:
+    """``path`` is ``base`` or below it, ignoring letter case (case-insensitive file systems)."""
     if not base:
         return False
     if base == os.sep:
         return True
+    path, base = path.casefold(), base.casefold()
     return path == base or path.startswith(base.rstrip(os.sep) + os.sep)
+
+
+def _rel(path: str, base: str) -> str:
+    """``path`` relative to ``base`` (callers check ``_inside`` first); "/"-separated, original case."""
+    if path.casefold() == base.casefold():
+        return "."
+    if _inside(path, base):
+        return path[len(base.rstrip(os.sep)) + 1 :].replace(os.sep, "/")
+    return os.path.relpath(path, base).replace(os.sep, "/")
 
 
 _VAR_RE = re.compile(r"\$(?:\{(AJS_HOME|HOME|CLAUDE_PROJECT_DIR|PWD)\}|(AJS_HOME|HOME|CLAUDE_PROJECT_DIR|PWD)(?![\w]))")
@@ -262,8 +279,9 @@ def _mentions_home_db(text: str, ctx: Context) -> bool:
 
 
 def _first_part(path: str, base: str) -> str:
-    rel = os.path.relpath(path, base)
-    return "" if rel == "." else rel.split(os.sep, 1)[0]
+    """First path component below ``base``, lower-cased (compared with the fixed area names)."""
+    rel = _rel(path, base)
+    return "" if rel == "." else rel.split("/", 1)[0].casefold()
 
 
 def _display(path: str, ctx: Context) -> str:
@@ -273,11 +291,11 @@ def _display(path: str, ctx: Context) -> str:
 
 
 def _is_product(rel: str) -> bool:
-    parts = rel.split("/")
-    if _CACHE_PARTS.intersection(parts) or rel.endswith(".pyc"):
+    parts = rel.casefold().split("/")
+    if _CACHE_PARTS.intersection(parts) or parts[-1].endswith(".pyc"):
         return False
     top = parts[0]
-    return top in _PRODUCT_TOP or (len(parts) == 1 and top.endswith(".md")) or parts[-1] == "CLAUDE.md"
+    return top in _PRODUCT_TOP_FOLDED or (len(parts) == 1 and top.endswith(".md")) or parts[-1] == "claude.md"
 
 
 def _is_private(rel: str) -> bool:
@@ -292,10 +310,11 @@ def _is_private(rel: str) -> bool:
 
 
 def _is_claude_settings(path: str, ctx: Context) -> bool:
-    name = os.path.basename(path)
-    if os.path.basename(os.path.dirname(path)) == ".claude" and name in ("settings.json", "settings.local.json"):
+    name = os.path.basename(path).casefold()
+    if os.path.basename(os.path.dirname(path)).casefold() == ".claude" and name in ("settings.json", "settings.local.json"):
         # The repository's own settings.json is a product file (developer mode).
-        return not (name == "settings.json" and path == os.path.join(ctx.repo, ".claude", "settings.json"))
+        own = os.path.join(ctx.repo, ".claude", "settings.json")
+        return not (name == "settings.json" and path.casefold() == own.casefold())
     return name == "managed-settings.json" or path.startswith("/etc/claude-code/")
 
 
@@ -309,8 +328,8 @@ def _classify_write(path: str, ctx: Context, *, via_bash: bool, sources=()) -> V
         return _deny("secret-read")
     home = _display(ctx.home, ctx)
     if _inside(path, ctx.repo):
-        rel = os.path.relpath(path, ctx.repo).replace(os.sep, "/")
-        if rel == ".git" or rel.startswith(".git/"):
+        rel = _rel(path, ctx.repo)
+        if rel.casefold() == ".git" or rel.casefold().startswith(".git/"):
             return _deny("git-hooks-path")
         if _is_private(rel) or any(_inside(s, ctx.home) for s in sources):
             return _deny("repo-private-data", rel=rel, home=home)
@@ -756,7 +775,7 @@ def _delete_danger(token: str, ctx: Context, *, product_check: bool = True) -> s
             base, pattern = _expand(head or ".", ctx), tail
 
         def hits(name: str) -> bool:
-            return fnmatch.fnmatch(name, pattern)
+            return fnmatch.fnmatchcase(name.casefold(), pattern.casefold())
     else:
         base = _expand(token, ctx)
 
@@ -771,10 +790,10 @@ def _delete_danger(token: str, ctx: Context, *, product_check: bool = True) -> s
         return "data-home-delete"  # a parent folder of the data home
 
     if product_check and _inside(base, ctx.repo):
-        rel = os.path.relpath(base, ctx.repo).replace(os.sep, "/")
+        rel = _rel(base, ctx.repo)
         names = [rel] if pattern is None or rel != "." else [n for n in _PRODUCT_TOP | {".git"} if hits(n)]
         for name in names:
-            if name == ".git" or name.startswith(".git/"):
+            if name.casefold() == ".git" or name.casefold().startswith(".git/"):
                 return "git-hooks-path"
             if not ctx.developer_mode and (name == "." or _is_product(name)):
                 return "repo-product-write"

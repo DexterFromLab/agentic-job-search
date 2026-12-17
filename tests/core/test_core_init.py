@@ -97,3 +97,12 @@ def test_doctor_reports_environment(home, cli):
     assert all(r["ok"] for r in data["required"])
     assert data["data_home"]["initialized"] is True
     assert data["data_home"]["profile_ok"] is True
+
+
+def test_init_refuses_home_with_url_characters(tmp_path, monkeypatch, cli):
+    monkeypatch.delenv("AJS_HOME")
+    target = tmp_path / "what?data"
+    result = cli("init", "--home", str(target))
+    assert result.code == 1
+    assert "'?'" in result.err
+    assert not target.exists()

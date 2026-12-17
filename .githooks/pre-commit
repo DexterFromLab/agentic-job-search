@@ -5,7 +5,7 @@
 ROOT="$(git rev-parse --show-toplevel)" || exit 1
 PY="$(command -v python3 || command -v python)"
 if [ -z "$PY" ]; then
-  echo "pre-commit: python3 not found; privacy scan skipped" >&2
+  echo "pre-commit: python3 not found, so the privacy scan cannot run; commit blocked (install python3)" >&2
   exit 1
 fi
 exec "$PY" -I "$ROOT/ajs/privacy/scan.py" --staged

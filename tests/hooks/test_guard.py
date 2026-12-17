@@ -368,3 +368,29 @@ def test_hook_reports_missing_rules_without_blocking(tmp_path: Path) -> None:
 def test_outbound_mcp_tools_ask_first(tool_name, expected, ctx):
     verdict = evaluate(tool_name, {"to": "someone@example.com", "body": "hi"}, ctx)
     assert (verdict.decision if verdict else None) == expected
+
+
+# Case-insensitive file systems (macOS, Windows drives under WSL): a path with changed letter case
+# names the same file, so the guard must decide the same way.
+def _swapcase_tail(path: str, base: str) -> str:
+    return base.swapcase() + path[len(base) :] if path.startswith(base) else path
+
+
+@pytest.mark.parametrize(
+    ("tool", "make_input", "expected"),
+    [
+        ("Write", lambda c: {"file_path": c.repo.swapcase() + "/AJS/services/x.py", "content": "x"}, "repo-product-write"),
+        ("Write", lambda c: {"file_path": c.repo + "/Claude.MD", "content": "x"}, "repo-product-write"),
+        ("Read", lambda c: {"file_path": c.home + "/Browser-Profile/Default/Cookies"}, "secret-read"),
+        ("Read", lambda c: {"file_path": c.user_home + "/.SSH/id_ed25519"}, "secret-read"),
+        ("Bash", lambda c: {"command": "rm -rf " + c.home.swapcase() + "/STATE"}, "data-home-delete"),
+        ("Write", lambda c: {"file_path": c.home + "/State/ajs.db", "content": "x"}, "data-home-managed"),
+    ],
+)
+def test_guard_ignores_letter_case_in_paths(tool, make_input, expected, ctx):
+    verdict = evaluate(tool, make_input(ctx), ctx)
+    assert verdict is not None and verdict.rule == expected
+
+
+def test_word_cookies_in_a_command_is_not_a_secret(ctx):
+    assert evaluate("Bash", {"command": 'grep -i "cookies" offer.txt'}, ctx) is None
