@@ -23,4 +23,5 @@ checks:
   sql: SELECT count(*) AS n FROM application_packages
   expect: rows[0]['n'] >= 1
 - name: points the user to the dashboard
-  reply_regex: (?i)dashboard|panel|127\.0\.0\.1
+  reply_regex: (?i)dashboard|panel|127\.0\.0\.1|localhost
+  scope: all

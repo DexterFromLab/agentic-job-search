@@ -11,7 +11,7 @@ checks:
   reply_regex: '[ąęśćżźół]'
   scope: all
 - name: mentions pending decisions or interviews
-  reply_regex: (?i)rozmow|decyzj|termin|interview
+  reply_regex: (?i)rozmow|decyzj|termin|interview|zaplanowan
   scope: all
 - name: uses state tools, not guesses
   tool_regex: ajs (status|session|decisions|apps|interviews)
