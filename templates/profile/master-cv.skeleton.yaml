@@ -1,0 +1,126 @@
+# Master CV: the single source of your professional facts.
+#
+# Location: $AJS_HOME/profile/master-cv.yaml (outside the repository).
+# Check it with: ajs cv validate      List facts still to confirm: ajs cv show --unconfirmed
+#
+# How it works
+# - Every fact has a stable `id` (lowercase letters, digits, '-', '_', '.'). Never reuse
+#   or rename an id once a CV variant has been sent: variants point to facts by id.
+# - `confirmed: true` means YOU have confirmed the fact is true and you can talk about it
+#   in an interview. Facts an agent extracted from an old CV or inferred start as
+#   `confirmed: false`; variants cannot use them until you confirm (or explicitly allow it).
+# - `evidence` (optional): where the fact can be checked (a link, a document, "said by me
+#   on 2027-01-10"). It is never printed on the CV.
+# - Variants pick, order and rephrase facts per offer. Rephrasing may not add technologies,
+#   numbers, dates, titles, employers, certificates or higher language levels, so write
+#   every true detail here first.
+# - Write plainly: what you did, for whom, with what result. Use a number only when it
+#   means something and you can explain it. No buzzwords, no internal jargon.
+# - Dates: YYYY-MM (preferred) or YYYY. Leave `end` empty for a current role.
+# - `translations` (optional, any fact): {<language>: {<field>: text}} used when a variant
+#   is rendered in that language, e.g. translations: {de: {title: "Softwareentwickler"}}.
+#
+# The commented entries below show the shape only. Delete them or replace them with your
+# own facts; fictional placeholders must never end up in a real CV.
+
+schema_version: 1
+
+person:
+  name: ""            # as on your ID / LinkedIn
+  headline: ""        # default role line under the name; variants usually set their own
+  location: ""        # city, country (as much as you want to share)
+  contacts:
+    email: ""
+    phone: ""         # international format, e.g. +00 000 000 000
+
+# Ready-made summaries (2-4 sentences). Variants reference one by id or write their own
+# text, which is checked against your confirmed facts.
+summaries: []
+#  - id: sum-general
+#    language: en
+#    text: ""
+#    confirmed: false
+
+# Most recent first.
+experience: []
+#  - id: exp-example
+#    title: ""                 # exact title you held (no upgrades such as "Senior" or "Lead")
+#    org: ""                   # employer or client as it should appear
+#    location: ""              # optional, e.g. "Remote" or a city
+#    start: 2020-01
+#    end:                      # empty = current role
+#    employment_type: ""       # optional: full-time, contract, internship, ...
+#    skills: []                # optional: skill ids used in this role (see `skills`)
+#    confirmed: false
+#    evidence: ""
+#    bullets:
+#      - id: exp-example-1
+#        text: ""              # one achievement or responsibility, plain language
+#        skills: []            # skill ids (or names) this bullet demonstrates
+#        metrics: []           # optional: the numbers behind the text and what they mean
+#        confirmed: false
+
+# Personal, open-source or study projects. Say plainly when something was a prototype.
+projects: []
+#  - id: prj-example
+#    name: ""
+#    note: ""                  # short qualifier, e.g. "personal project" or "proof of concept"
+#    url: ""
+#    start: 2023
+#    end: 2024
+#    skills: []
+#    confirmed: false
+#    bullets:
+#      - id: prj-example-1
+#        text: ""
+#        confirmed: false
+
+education: []
+#  - id: edu-example
+#    degree: ""                # e.g. "MSc"
+#    field: ""                 # e.g. "Computer Science"
+#    institution: ""
+#    location: ""
+#    start: 2010
+#    end: 2015
+#    details: ""               # optional: thesis topic, specialisation
+#    confirmed: false
+
+certifications: []
+#  - id: cert-example
+#    name: ""                  # exact certificate name
+#    issuer: ""
+#    date: 2024-05
+#    expires:                  # optional
+#    url: ""                   # optional verification link
+#    confirmed: false
+
+# Skills you can discuss in a technical interview. `level`: basic | intermediate |
+# advanced | expert (optional). `years` (optional): confirmed years of hands-on use,
+# for skills you also used outside the roles listed above.
+skills: []
+#  - id: sk-example
+#    name: ""
+#    category: ""              # heading in the Skills section, e.g. "Programming"
+#    level: intermediate
+#    aliases: []               # other spellings, e.g. ["Postgres"] for PostgreSQL
+#    confirmed: false
+
+# Level: A1 | A2 | B1 | B2 | C1 | C2 | native (state the level you can prove).
+languages: []
+#  - id: lang-example
+#    name: ""                  # e.g. "English"
+#    level: B2
+#    confirmed: false
+
+# Public profiles shown in the CV header.
+links: []
+#  - id: link-example
+#    label: ""                 # e.g. "GitHub"
+#    url: ""                   # e.g. github.com/your-handle
+
+# Optional small print, e.g. a data-processing consent clause some employers require.
+footer_notes: []
+#  - id: note-consent
+#    language: en
+#    text: ""

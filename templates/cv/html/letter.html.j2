@@ -1,0 +1,23 @@
+{# Standalone wrapper for a cover letter converted from Markdown (body is already escaped HTML). #}
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="Agentic Job Search">
+<title>{{ title }}</title>
+<style>
+  @page { size: {{ "A4" if paper == "a4" else "Letter" }}; margin: 20mm 22mm; }
+  body { font-family: "Source Sans 3", "Source Sans Pro", "Segoe UI", Arial, Helvetica, sans-serif;
+         font-size: 11pt; line-height: 1.5; color: #111; margin: 0; }
+  main { max-width: 170mm; margin: 0 auto; padding: 16mm 14mm; }
+  p { margin: 0 0 9pt; }
+  ul { margin: 0 0 9pt; }
+  @media print { main { padding: 0; max-width: none; } }
+</style>
+</head>
+<body>
+<main>
+{{ body }}
+</main>
+</body>
+</html>

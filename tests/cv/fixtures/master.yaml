@@ -1,0 +1,151 @@
+# Fictional master CV used by the tests. Every person, company and value here is invented.
+schema_version: 1
+
+person:
+  name: Alex Example
+  headline: Software Engineer
+  location: Example City
+  contacts:
+    email: alex@example.com
+    phone: "+00 000 000 000"
+
+summaries:
+  - id: sum-backend
+    language: en
+    text: Software engineer with 6 years of experience building backend services in Python and testing robotics software.
+    confirmed: true
+  - id: sum-draft
+    language: en
+    text: Engineer who led platform migrations for large customers.
+    confirmed: false
+
+experience:
+  - id: exp-acme
+    title: Software Engineer
+    org: Acme Robotics
+    location: Example City
+    start: 2021-03
+    end:
+    skills: [sk-python]
+    confirmed: true
+    evidence: employment contract
+    translations:
+      pl: {title: "Inżynier oprogramowania"}
+      de: {title: "Softwareentwickler"}
+    bullets:
+      - id: acme-api
+        text: Built a REST API in Python and FastAPI for the fleet dashboard used by 3 warehouse teams.
+        skills: [sk-python, sk-fastapi]
+        metrics: ["3 warehouse teams use the dashboard daily"]
+        confirmed: true
+        translations:
+          pl: {text: "Zbudowałem REST API w Pythonie i FastAPI dla panelu floty, z którego korzystają 3 zespoły magazynowe."}
+      - id: acme-tests
+        text: Reduced the test suite run time from 40 to 12 minutes by running tests in parallel with pytest.
+        skills: [pytest]
+        metrics: ["40 -> 12 minutes per CI run"]
+        confirmed: true
+      - id: acme-ros
+        text: Wrote ROS nodes for a robot arm prototype (proof of concept).
+        skills: [sk-ros]
+        confirmed: true
+      - id: acme-k8s
+        text: Deployed the dashboard services on Kubernetes.
+        skills: [sk-kubernetes]
+        confirmed: false
+  - id: exp-globex
+    title: Junior Developer
+    org: Globex Logistics
+    location: Remote
+    start: 2018-09
+    end: 2021-02
+    confirmed: true
+    bullets:
+      - id: globex-etl
+        text: Maintained Python scripts that imported shipment data into PostgreSQL.
+        skills: [sk-python, Postgres]
+        confirmed: true
+      - id: globex-docker
+        text: Packaged the import jobs as Docker images.
+        skills: [sk-docker]
+        confirmed: true
+  - id: exp-initrode
+    title: Intern
+    org: Initrode Systems
+    start: 2017-06
+    end: 2017-09
+    confirmed: false
+    bullets:
+      - id: initrode-qa
+        text: Tested the billing module and reported defects in the issue tracker.
+        confirmed: true
+
+projects:
+  - id: prj-planner
+    name: Route Planner
+    note: personal project
+    url: github.com/alex-example/route-planner
+    start: 2023
+    end: 2024
+    skills: [sk-python]
+    confirmed: true
+    bullets:
+      - id: planner-cli
+        text: Command-line tool that plans delivery routes from a CSV file.
+        confirmed: true
+
+education:
+  - id: edu-bsc
+    degree: BSc
+    field: Computer Science
+    institution: Example University of Technology
+    location: Example City
+    start: 2014
+    end: 2018
+    confirmed: true
+
+certifications:
+  - id: cert-istqb
+    name: ISTQB Certified Tester Foundation Level
+    issuer: ISTQB
+    date: 2019-11
+    confirmed: true
+  - id: cert-cka
+    name: Certified Kubernetes Administrator (CKA)
+    issuer: Example Certification Body
+    date: 2022-05
+    confirmed: false
+
+skills:
+  - {id: sk-python, name: Python, category: Programming, level: advanced, confirmed: true}
+  - {id: sk-fastapi, name: FastAPI, category: Backend, confirmed: true}
+  - {id: sk-postgres, name: PostgreSQL, category: Backend, aliases: [Postgres], confirmed: true}
+  - {id: sk-docker, name: Docker, category: DevOps, confirmed: true}
+  - {id: sk-pytest, name: pytest, category: Testing, confirmed: true}
+  - {id: sk-ros, name: ROS, category: Robotics, level: basic, confirmed: true}
+  - {id: sk-git, name: Git, category: Tools, years: 8, confirmed: true}
+  - {id: sk-kubernetes, name: Kubernetes, category: DevOps, level: basic, confirmed: false}
+
+languages:
+  - id: lang-en
+    name: English
+    level: B2
+    confirmed: true
+    translations: {pl: {name: angielski}, de: {name: Englisch}}
+  - id: lang-pl
+    name: Polish
+    level: native
+    confirmed: true
+    translations: {pl: {name: polski}, de: {name: Polnisch}}
+  - id: lang-de
+    name: German
+    level: A2
+    confirmed: false
+
+links:
+  - {id: link-github, label: GitHub, url: github.com/alex-example}
+
+footer_notes:
+  - id: note-consent
+    language: en
+    text: I consent to the processing of my personal data for the purpose of this recruitment process.

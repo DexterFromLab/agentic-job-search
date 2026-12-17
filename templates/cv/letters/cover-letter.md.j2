@@ -1,0 +1,46 @@
+{#- Cover letter (Markdown). Rendered by ajs/cv/render.py: render_cover_letter(context, out_dir).
+
+Context (placeholders only; nothing here is a fact about the candidate):
+  sender:      {name, email, phone, location}   taken from the master CV person block
+  date:        text, already formatted for the letter's language
+  recipient:   optional, e.g. "Hiring team" or a named recruiter
+  company:     company name from the offer
+  subject:     e.g. "Application: <role> (<offer reference>)"
+  greeting:    e.g. "Dear Hiring Team,"
+  paragraphs:  list of short paragraphs written for this offer
+  closing:     e.g. "Kind regards,"
+  footer_note: optional (e.g. a data-processing consent clause required in some countries)
+
+Line ends with a backslash are hard line breaks (CommonMark).
+
+Rules: write in the language of the offer; every statement must be backed by a confirmed
+fact in the master CV (run the claim audit before sending); 3-4 short paragraphs; no hype
+words; the candidate approves the final text.
+-#}
+{{ sender.name }}
+{%- if sender.location %}\
+{{ sender.location }}{% endif %}
+{%- if sender.email %}\
+{{ sender.email }}{% endif %}
+{%- if sender.phone %}\
+{{ sender.phone }}{% endif %}
+
+{{ date }}
+
+{% if recipient %}{{ recipient }}\
+{% endif %}{{ company }}
+
+**{{ subject }}**
+
+{{ greeting }}
+
+{% for paragraph in paragraphs -%}
+{{ paragraph }}
+
+{% endfor -%}
+{{ closing }}\
+{{ sender.name }}
+{%- if footer_note %}
+
+*{{ footer_note }}*
+{%- endif %}

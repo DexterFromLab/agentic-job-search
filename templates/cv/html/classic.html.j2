@@ -1,0 +1,79 @@
+{# Classic CV as a standalone HTML page: one column, real text, standard headings.
+   Always available (no LaTeX needed): open it in a browser and print to PDF.
+   Autoescaping is on; |markup only turns **bold** into <strong> after escaping. #}
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="Agentic Job Search">
+<title>{{ name }} - {{ cv_label }}</title>
+<style>
+  @page { size: {{ "A4" if paper == "a4" else "Letter" }}; margin: 15mm 18mm; }
+  :root { --accent: #1f4e79; --muted: #555; }
+  * { box-sizing: border-box; }
+  body { font-family: "Source Sans 3", "Source Sans Pro", "Segoe UI", Arial, Helvetica, sans-serif;
+         font-size: 10.5pt; line-height: 1.38; color: #111; margin: 0; }
+  main { max-width: 190mm; margin: 0 auto; padding: 12mm 14mm; }
+  h1 { font-size: 21pt; margin: 0 0 2pt; }
+  .headline { font-size: 13pt; color: var(--accent); margin: 0 0 4pt; }
+  .contact { font-size: 9.5pt; margin: 0; }
+  .contact a, .entry a { color: inherit; text-decoration: none; }
+  h2 { font-size: 12.5pt; color: var(--accent); border-bottom: 1px solid var(--accent);
+       margin: 12pt 0 5pt; padding-bottom: 1pt; break-after: avoid; }
+  .entry { margin: 0 0 7pt; break-inside: avoid; }
+  .entry-head { display: flex; justify-content: space-between; gap: 8pt; }
+  .dates, .meta { color: var(--muted); }
+  .meta { font-size: 9.5pt; }
+  ul { margin: 2pt 0 0; padding-left: 1.2em; }
+  li { margin: 0 0 1.5pt; }
+  p { margin: 0 0 3pt; }
+  .footer-note { font-size: 7.5pt; color: var(--muted); margin-top: 14pt; }
+  @media print { main { padding: 0; max-width: none; } a { color: inherit; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>{{ name }}</h1>
+  {% if headline %}<p class="headline">{{ headline }}</p>{% endif %}
+  {% if contact_items %}
+  <p class="contact">
+    {%- for item in contact_items -%}
+      {%- if item.href %}<a href="{{ item.href }}">{{ item.text }}</a>{% else %}{{ item.text }}{% endif -%}
+      {%- if not loop.last %} | {% endif -%}
+    {%- endfor -%}
+  </p>
+  {% endif %}
+</header>
+{% for section in sections %}
+<section class="section-{{ section }}">
+  <h2>{{ headings[section] }}</h2>
+  {% if section == "summary" %}
+  <p>{{ summary | markup }}</p>
+  {% elif section == "skills" %}
+    {% for g in skills %}<p><strong>{{ g.label }}:</strong> {{ g["items"] | join(", ") }}</p>{% endfor %}
+  {% elif section in ("experience", "projects") %}
+    {% for e in entries[section] %}
+    <div class="entry">
+      <div class="entry-head"><span><strong>{{ e.title }}</strong>{% if e.org %}, {{ e.org }}{% endif %}</span>{% if e.dates %}<span class="dates">{{ e.dates }}</span>{% endif %}</div>
+      {% if e.location or e.url %}<div class="meta">{{ e.location }}{% if e.location and e.url %} | {% endif %}{% if e.url %}<a href="{{ e.url | href }}">{{ e.url }}</a>{% endif %}</div>{% endif %}
+      {% if e.bullets %}<ul>{% for b in e.bullets %}<li>{{ b | markup }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+    {% endfor %}
+  {% elif section in ("education", "certifications") %}
+    {% for e in entries[section] %}
+    <div class="entry">
+      <div class="entry-head"><span><strong>{{ e.title }}</strong>{% if e.org %}, {{ e.org }}{% endif %}</span>{% if e.dates %}<span class="dates">{{ e.dates }}</span>{% endif %}</div>
+      {% if e.location or e.details %}<div class="meta">{{ e.location }}{% if e.location and e.details %}. {% endif %}{{ e.details }}</div>{% endif %}
+    </div>
+    {% endfor %}
+  {% elif section == "languages" %}
+  <p>{% for name, level in languages %}{{ name }} ({{ level }}){% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% if footer_note %}<p class="footer-note">{{ footer_note }}</p>{% endif %}
+</main>
+</body>
+</html>
