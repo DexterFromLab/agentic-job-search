@@ -23,7 +23,7 @@ Give the user an honest, modest picture of what the data shows, and a short list
 
 ## Procedure
 
-1. **Numbers.** `uv run ajs report metrics --cohort-days 7 --json` and `uv run ajs report segments --json`, plus `uv run ajs status --json`. Use these numbers only; never recount from memory.
+1. **Numbers.** `uv run ajs report metrics --json` (mature cohorts only: `--min-age-days`, default 14) and `uv run ajs report segments --json`, plus `uv run ajs status --json`. Use these numbers only; never recount from memory.
 2. **Outcomes.** For the mature cohort: applications, any response, positive responses (invitations, questions, offers), rejections, no reply; each as a count and, when the count allows, a percentage. Median days to first response if available.
 3. **Segments.** Look at the segments the report gives (source, role family, grade, country, seniority in title, CV track). A segment with at least 15 applications and no response after 14 days is a candidate for lower priority. Present it as a hint, not proof.
 4. **Pipeline.** Open offers by grade (`uv run ajs eval list --json`), shortlisted but not prepared, packages waiting for approval, overdue reviews, holds (`uv run ajs decisions list`). If there are far more good offers than the user can handle, recommend improving selection and documents rather than adding sources.
