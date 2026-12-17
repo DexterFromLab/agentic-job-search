@@ -19,6 +19,7 @@ injectable functions, which keeps their parsing testable without a network.
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
 import re
 import threading
@@ -166,16 +167,43 @@ def host_of(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
+def is_local_address(url: str) -> bool:
+    """True for loopback, private, link-local and similar hosts written as an address or a local name.
+
+    Job pages and boards are public; a URL that points at this computer or the local network (for example
+    the dashboard at 127.0.0.1) comes from a mistake or from injected instructions. Host names are not
+    resolved here, so a public name that resolves to a private address is not caught (no DNS lookups).
+    """
+    host = (urlsplit(url).hostname or "").strip("[]").lower().rstrip(".")
+    if not host or host == "localhost" or host.endswith((".localhost", ".local", ".internal")):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return any(
+        (address.is_loopback, address.is_private, address.is_link_local, address.is_reserved,
+         address.is_multicast, address.is_unspecified)
+    )
+
+
 def _open(url: str, accept: str, timeout: float) -> Response:
     """One GET request. HTTP error statuses are returned, network failures raise FetchError."""
     if urlsplit(url).scheme not in ("http", "https"):
         raise FetchError(f"not an http(s) URL: {url[:80]}", url=url)
+    if is_local_address(url):
+        raise BlockedError("refusing to fetch a local or private network address", url=url)
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
     try:
         with urllib.request.urlopen(request, timeout=timeout) as resp:  # noqa: S310 - scheme checked above
+            final = resp.geturl() or url
+            if is_local_address(final):
+                raise BlockedError("the page redirected to a local or private network address", url=url)
             body = resp.read(MAX_BODY)
             headers = {k.lower(): v for k, v in resp.headers.items()}
-            return Response(resp.status, resp.geturl() or url, body, headers)
+            return Response(resp.status, final, body, headers)
     except urllib.error.HTTPError as exc:
         try:
             body = exc.read(MAX_BODY) or b""

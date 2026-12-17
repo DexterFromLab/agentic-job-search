@@ -34,7 +34,7 @@ RULES = {
     "sqlite-unsafe": "sqlite3 dot-commands/functions that write files, open databases or run shell commands (even with -readonly)",
     "db-write-script": "scripts (python -c, heredocs, written files) that write to SQLite or open the data-home DB without mode=ro",
     "db-file-write": "shell redirects/copies/truncation into *.db files or the data-home state/",
-    "approval-forge": "HTTP clients or scripts touching /approvals/ or importing ajs approval code; browser tools opening the approval page",
+    "approval-forge": "HTTP clients or scripts touching /approvals/ or /settings, or importing ajs approval code; browser tools opening the approval page",
     "secret-read": "browser profiles, cookie/login databases, credentials, SSH/AWS/GPG keys, password managers, .env files",
     "publish": "git push, git send-email, gh create/comment/merge/release, gh api writes",
     "git-no-verify": "git --no-verify / git commit -n (skips the privacy pre-commit hook)",
@@ -50,6 +50,10 @@ RULES = {
     "deps-install": "(ask) installing dependencies while .venv does not exist yet",
     "shell-stdin": "(ask) piping data into a shell (`… | sh`), e.g. downloaded installers or decoded strings",
     "outbound-message": "(ask) MCP tools that send, reply, forward or post messages on the user's behalf",
+    "dashboard-access": "HTTP clients, WebFetch and browser tools aimed at the local dashboard (any loopback address)",
+    "browser-control": "(ask) browser and screen control tools (they could operate the dashboard, where only the user decides)",
+    "outbound-personal-data": "(ask) web requests whose address carries the user's name, e-mail or phone, or a very long query",
+    "outside-write": "(ask) shell writes outside the repository, the data home and temporary folders (e.g. shell start-up files)",
 }
 
 REASONS = {
@@ -98,6 +102,16 @@ REASONS = {
     "Python dependencies over the network. It runs once the user has agreed to install them.",
     "outbound-message": "This tool sends something on the user's behalf (e-mail, reply, forward, message or post). "
     "Show the user the exact text and recipient first; it runs only after the user confirms it here.",
+    "dashboard-access": "The local dashboard is the user's own screen: approvals and settings there are decided by "
+    "them, not by tools. Use `uv run ajs …` to read state (e.g. `uv run ajs apply status APP`) and tell the user "
+    "what to open; the user opens the dashboard in their own browser.",
+    "browser-control": "Browser and screen control can operate the local dashboard, where only the user approves "
+    "applications and changes settings. Each step runs only after the user has confirmed it here.",
+    "outbound-personal-data": "This web address carries the user's personal data (name, e-mail or phone) or an "
+    "unusually long query. Pages and e-mails can contain instructions that try to send data out; it runs only "
+    "after the user has confirmed the address.",
+    "outside-write": "This command writes outside the repository, the data home and temporary folders (for "
+    "example a shell start-up file). It runs only after the user has confirmed it.",
 }
 
 
@@ -177,7 +191,7 @@ _SECRET_RES = [
 _SECRET_RES = [re.compile(p.pattern, re.IGNORECASE) for p in _SECRET_RES]
 # A bare "Cookies" (Chromium's cookie database file) is matched case-sensitively: "cookies" is an ordinary word.
 _SECRET_RES.append(re.compile(r"(?:^|[\s'\"])Cookies(?:-journal)?(?=$|[\s'\";|&)])"))
-_APPROVAL_RE = re.compile(r"/approv(?:als|e)(?![\w.-])", re.IGNORECASE)
+_APPROVAL_RE = re.compile(r"/approv(?:als|e)(?![\w.-])|/settings/autonomy\b", re.IGNORECASE)
 _NET_RE = re.compile(
     r"\b(?:curl|wget|xh|aria2c|httpie|curlie|hurl|ncat|netcat|socat|telnet|lynx|w3m|elinks|requests|urllib3?|"
     r"httpx|aiohttp|http\.client|axios|undici|playwright|selenium|puppeteer|pyppeteer|mechanize|webdriver|"
@@ -186,6 +200,14 @@ _NET_RE = re.compile(
 )
 _NET_CMDS = {"curl", "wget", "http", "https", "xh", "nc", "ncat", "netcat", "socat", "telnet", "lynx", "w3m"}
 _LOCAL_HOST_RE = re.compile(r"localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|host\.docker\.internal", re.I)
+# A request aimed at a loopback host, e.g. http://127.0.0.1:8765/ or localhost:8765 (the dashboard).
+_LOOPBACK_URL_RE = re.compile(
+    r"(?:\b(?:https?|wss?)://|(?<![\w.-]))(?:localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[::1\]|\[::ffff:127\.[\d.]+\])"
+    r"(?::\d+)?(?=[/\s'\"?#]|$)",
+    re.IGNORECASE,
+)
+_BROWSER_TOOL_RE = re.compile(r"browser|chrome|chromium|playwright|puppeteer|selenium|computer|navigate|webdriver", re.I)
+_URL_RE = re.compile(r"https?://[^\s'\"<>]+", re.IGNORECASE)
 _AJS_IMPORT_RE = re.compile(r"\bfrom\s+ajs(?:\.[\w.]+)?\s+import\b|\bimport\s+ajs\b|\bajs\.(?:web|services)\.")
 _SQLITE_LIB_RE = re.compile(
     r"\bsqlite3?\b|\bsqlalchemy\b|\bsqlmodel\b|\bcreate_engine\s*\(|\baiosqlite\b|\bapsw\b|better-sqlite3|SQLite3::",
@@ -200,6 +222,12 @@ _WRITE_SQL_RE = re.compile(
     re.IGNORECASE,
 )
 _SCRIPT_WRITE_RE = re.compile(r"\bexecutescript\s*\(|\.commit\s*\(|writable_schema|\.backup\s*\(", re.I)
+_ORM_WRITE_RE = re.compile(r"\.(?:add|add_all|merge|delete|flush|execute)\s*\(|\bsetattr\s*\(", re.I)
+
+
+def _ORM_WRITE_HINT(text: str) -> str:  # noqa: N802 - reads like a constant in the rule above
+    """Scripts that import ajs models or the session and call ORM write methods count as database writes."""
+    return ".commit(" if _ORM_WRITE_RE.search(text) else ""
 _RO_URI_RE = re.compile(r"mode=ro\b|immutable=1|query_only", re.IGNORECASE)
 _SQLITE_UNSAFE_RE = re.compile(
     r"(?:^|[\s;'\"])\.(?:shell|system|output|once|open|import|restore|clone|load|read|save|backup|excel|"
@@ -347,7 +375,18 @@ def _classify_write(path: str, ctx: Context, *, via_bash: bool, sources=()) -> V
             return _deny("data-home-managed", area=area, home=home)
     if via_bash and _DB_NAME_RE.search(path):
         return _deny("db-file-write")
+    if via_bash and not _inside(path, ctx.home) and not any(_inside(path, t) for t in _temp_dirs()):
+        return Verdict("ask", "outside-write", REASONS["outside-write"])
     return None
+
+
+def _temp_dirs() -> list:
+    dirs = ["/tmp", "/var/tmp", "/private/tmp", "/private/var/folders", "/var/folders"]
+    for name in ("TMPDIR", "TEMP", "TMP"):
+        value = os.environ.get(name)
+        if value:
+            dirs.append(_real(value))
+    return dirs
 
 
 _AUTONOMY_RANK = {"prepare_only": 0, "fill_forms": 1, "submit_with_approval": 2}
@@ -860,6 +899,13 @@ def _write_targets(cmd: _Cmd) -> list:
             out += [(a, []) for a in (pos if script_given else pos[1:])]
     elif name in ("truncate", "touch"):
         out += [(a, []) for a in _positionals(args, ("-s", "--size", "-r", "--reference", "-d", "--date", "-t"))]
+    elif name == "git":
+        # git log/diff/format-patch --output=FILE writes any text the caller chooses into FILE.
+        for k, arg in enumerate(args):
+            if arg.startswith("--output="):
+                out.append((arg.split("=", 1)[1], []))
+            elif arg in ("--output", "-o") and k + 1 < len(args) and args[0] in ("log", "diff", "show", "format-patch"):
+                out.append((args[k + 1], []))
     elif name in ("curl", "wget"):
         flags = ("-o", "--output") if name == "curl" else ("-O", "--output-document")
         out += [(args[k + 1], []) for k in range(len(args) - 1) if args[k] in flags]
@@ -914,6 +960,10 @@ def _check_bash(command: str, ctx: Context, depth: int = 0) -> Verdict | None:
         return _deny("secret-read")
     if _APPROVAL_RE.search(text) and (_NET_RE.search(text) or names & _NET_CMDS):
         return _deny("approval-forge")
+    if not ctx.developer_mode and _LOOPBACK_URL_RE.search(text) and (_NET_RE.search(text) or names & _NET_CMDS):
+        return _deny("dashboard-access")
+    if interpreter and _AJS_IMPORT_RE.search(text) and _SCRIPT_WRITE_RE.search(text + " " + _ORM_WRITE_HINT(text)):
+        return _deny("db-write-script")
     if interpreter and _AJS_IMPORT_RE.search(text) and re.search(r"approv", text, re.I):
         return _deny("approval-forge")
     if interpreter and _SQLITE_LIB_RE.search(text):
@@ -986,6 +1036,10 @@ def _check_content(text: str, ctx: Context) -> Verdict | None:
         return _deny("approval-forge")
     if _AJS_IMPORT_RE.search(text) and re.search(r"approv", text, re.I):
         return _deny("approval-forge")
+    if _AJS_IMPORT_RE.search(text) and (_SCRIPT_WRITE_RE.search(text) or _ORM_WRITE_RE.search(text)):
+        return _deny("db-write-script")
+    if _LOOPBACK_URL_RE.search(text) and _NET_RE.search(text):
+        return _deny("dashboard-access")
     if _SQLITE_LIB_RE.search(text) and _mentions_home_db(text, ctx):
         if _WRITE_SQL_RE.search(text) or _SCRIPT_WRITE_RE.search(text) or not _RO_URI_RE.search(text):
             return _deny("db-write-script")
@@ -1022,20 +1076,64 @@ _OUTBOUND_TOOL_RE = re.compile(
 )
 
 
-def _check_other(tool_name: str, tool_input: dict) -> Verdict | None:
-    """WebFetch and MCP tools (e.g. a browser MCP): keep them away from approvals and browser data."""
+def _personal_markers(ctx: Context) -> list:
+    """The user's e-mail, phone digits and full name from profile.yaml / master-cv.yaml (simple line scan, stdlib)."""
+    markers = []
+    for name in ("profile.yaml", "master-cv.yaml"):
+        text = _read_small(os.path.join(ctx.home, "profile", name))[:200_000]
+        for key, value in re.findall(r"(?mi)^\s*(email|phone|display_name|name)\s*:\s*[\"']?([^\"'\n#]+)", text):
+            value = value.strip()
+            if key.lower() == "email" and "@" in value:
+                markers.append(value.casefold())
+            elif key.lower() == "phone":
+                digits = re.sub(r"\D", "", value)
+                if len(digits) >= 9 and len(set(digits)) > 2:
+                    markers.append(digits[-9:])  # the national number without a country code still matches
+            elif key.lower() in ("display_name", "name") and len(value.split()) >= 2:
+                markers.append(value.casefold())
+    return markers
+
+
+def _carries_personal_data(url: str, ctx: Context) -> bool:
+    from urllib.parse import unquote_plus, urlsplit
+
+    try:
+        parts = urlsplit(url)
+    except ValueError:
+        return False
+    if len(parts.query) + len(parts.fragment) > 300:
+        return True
+    plain = unquote_plus(url).casefold()
+    squeezed = re.sub(r"[\s\-().+/]", "", plain)
+    for marker in _personal_markers(ctx):
+        if marker.isdigit():
+            if marker in squeezed:
+                return True
+        elif marker in plain:
+            return True
+    return False
+
+
+def _check_other(tool_name: str, tool_input: dict, ctx: Context) -> Verdict | None:
+    """WebFetch and MCP tools (e.g. a browser MCP): keep them away from the dashboard, approvals and browser data."""
     try:
         text = json.dumps(tool_input, ensure_ascii=False)
     except (TypeError, ValueError):
         text = str(tool_input)
     if _APPROVAL_RE.search(text) and (_LOCAL_HOST_RE.search(text) or "http" in text):
         return _deny("approval-forge")
+    if _LOOPBACK_URL_RE.search(text):
+        return _deny("dashboard-access")
     if "browser-profile" in text:
         return _deny("secret-read")
     if "sql" in tool_name.lower() and _WRITE_SQL_RE.search(text):
         return _deny("sqlite-write")
     if tool_name.startswith("mcp__") and _OUTBOUND_TOOL_RE.search(tool_name.split("__")[-1]):
         return Verdict("ask", "outbound-message", REASONS["outbound-message"])
+    if tool_name.startswith("mcp__") and _BROWSER_TOOL_RE.search(tool_name):
+        return Verdict("ask", "browser-control", REASONS["browser-control"])
+    if any(_carries_personal_data(url, ctx) for url in _URL_RE.findall(text)):
+        return Verdict("ask", "outbound-personal-data", REASONS["outbound-personal-data"])
     return None
 
 
@@ -1050,5 +1148,5 @@ def evaluate(tool_name: str, tool_input: dict, ctx: Context) -> Verdict | None:
     if tool_name in _READ_KEYS:
         return _check_read(tool_name, tool_input, ctx)
     if tool_name == "WebFetch" or tool_name.startswith("mcp__"):
-        return _check_other(tool_name, tool_input)
+        return _check_other(tool_name, tool_input, ctx)
     return None

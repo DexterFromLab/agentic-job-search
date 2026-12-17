@@ -73,7 +73,13 @@ FORBIDDEN_FILE_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("cookies", re.compile(r"(?i)cookies")),
     ("session-log", re.compile(r"\.jsonl$")),
     ("local-claude-settings", re.compile(r"(?:^|/)\.claude/settings\.local\.json$|(?:^|/)CLAUDE\.local\.md$")),
+    ("office-document", re.compile(r"(?i)\.(?:docx?|odt|rtf|pages)$")),
+    ("mail-or-calendar", re.compile(r"(?i)\.(?:eml|mbox|msg|ics)$")),
+    ("data-home-folder", re.compile(r"(?:^|/)(?:drafts|artifacts|backups|browser-profile)/")),
+    ("private-profile", re.compile(r"(?:^|/)(?:profile|master-cv)\.ya?ml$")),
 ]
+# Fictional candidates and test fixtures may carry profile and master-CV files.
+FICTIONAL_PREFIXES = ("examples/", "tests/")
 
 BINARY_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico", ".pdf", ".woff", ".woff2", ".ttf", ".zip", ".gz"}
 SKIP_CONTENT = {"uv.lock"}
@@ -183,6 +189,8 @@ def scan_name(path: str) -> list[Finding]:
     findings = []
     posix = str(PurePosixPath(path))
     for rule, pattern in FORBIDDEN_FILE_RULES:
+        if rule == "private-profile" and posix.startswith(FICTIONAL_PREFIXES):
+            continue
         if pattern.search(posix):
             findings.append(Finding(path, 0, "forbidden-file", rule, True))
     return findings

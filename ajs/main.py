@@ -1,4 +1,4 @@
-"""FastAPI application: REST API (/api, docs at /docs) and the HTML dashboard.
+"""FastAPI application: REST API (/api, schema at /openapi.json) and the HTML dashboard.
 
 Start it with `ajs dashboard start` (detached, 127.0.0.1 only). For development:
 ``python -m ajs.main --port 8765``.
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -68,10 +69,30 @@ def create_app(paths: DataPaths | None = None, *, url: str | None = None) -> Fas
         yield
         app.state.engine.dispose()
 
-    app = FastAPI(title="Agentic Job Search", version=__version__, description=DESCRIPTION, lifespan=lifespan)
+    # No Swagger/ReDoc pages: they load scripts from a public CDN onto the dashboard origin.
+    app = FastAPI(
+        title="Agentic Job Search",
+        version=__version__,
+        description=DESCRIPTION,
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+    )
     app.state.paths = paths
-    # DNS-rebinding protection: only local host names are accepted.
-    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"])
+    # DNS-rebinding protection: only local host names are accepted ("testserver" only under pytest).
+    hosts = ["127.0.0.1", "localhost"] + (["testserver"] if "pytest" in sys.modules else [])
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts)
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next: Any) -> Any:
+        response = await call_next(request)
+        # No page of the dashboard may be framed by another site (clickjacking of buttons and forms).
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("Referrer-Policy", "same-origin")
+        return response
+
     app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
     app.include_router(api_router)

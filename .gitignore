@@ -43,3 +43,13 @@ Thumbs.db
 .idea/
 .vscode/
 .ajs-home
+
+# Documents, mail and calendar exports from a real search
+*.docx
+*.doc
+*.odt
+*.rtf
+*.eml
+*.mbox
+*.ics
+drafts/

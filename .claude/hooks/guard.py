@@ -61,8 +61,15 @@ def main() -> int:
     try:
         from ajs.privacy.guardrules import Context, evaluate
     except Exception as exc:
-        print("ajs guard: rules could not be loaded (%s); call not checked" % type(exc).__name__, file=sys.stderr)
-        return 1  # non-blocking error: Claude Code continues with its permission rules
+        # Without its rules the guard cannot check anything: ask the user for every call instead of
+        # letting it pass silently (a broken edit or an old python3 must not switch the guard off).
+        _emit(
+            "ask",
+            "guard-inactive",
+            "The project guard could not load its rules (%s), so this call was not checked. Confirm it only if you "
+            "expect it; tell Claude to run `uv run ajs doctor` to find the cause." % type(exc).__name__,
+        )
+        return 0
     try:
         ctx = Context.from_environment(cwd=payload.get("cwd"), repo=project)
         verdict = evaluate(str(payload.get("tool_name") or ""), payload.get("tool_input") or {}, ctx)

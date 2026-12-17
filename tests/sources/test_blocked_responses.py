@@ -136,3 +136,35 @@ def test_user_agent_names_the_project_and_nothing_personal(monkeypatch):
 def test_only_http_urls(monkeypatch):
     with pytest.raises(FetchError):
         http._open("file:///etc/passwd", http.ACCEPT_JSON, 5)
+
+
+@pytest.mark.parametrize(
+    "url",
+    ["http://127.0.0.1:8765/approvals/1", "http://localhost:8765/", "http://[::1]/", "http://10.0.0.5/jobs",
+     "http://192.168.1.1/", "http://169.254.169.254/latest/meta-data", "http://printer.local/", "http://[::ffff:127.0.0.1]/"],
+)
+def test_local_addresses_are_refused(url):
+    with pytest.raises(http.BlockedError):
+        http._open(url, http.ACCEPT_JSON, 5)
+
+
+def test_redirect_to_local_address_is_refused(monkeypatch):
+    class FakeResp:
+        status = 200
+        headers = {}
+
+        def geturl(self):
+            return "http://127.0.0.1:8765/settings/autonomy"
+
+        def read(self, n):
+            return b"secret"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda req, timeout: FakeResp())
+    with pytest.raises(http.BlockedError):
+        http._open("https://jobs.example.com/redirect", http.ACCEPT_JSON, 5)
