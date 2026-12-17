@@ -43,6 +43,9 @@
       "Read(~/.gnupg/**)",
       "Read(./.env)",
       "Read(./.env.*)"
+    ],
+    "additionalDirectories": [
+      "~/agentic-job-search-data"
     ]
   },
   "hooks": {

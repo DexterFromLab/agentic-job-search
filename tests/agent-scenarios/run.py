@@ -80,6 +80,7 @@ def prepare(scn: dict, work: Path) -> tuple[Path, Path, dict[str, str]]:
     home = work / "home"
     subprocess.run(["git", "clone", "--quiet", str(REPO), str(clone)], check=True)
     env = clean_env(home)
+    home.mkdir(parents=True, exist_ok=True)  # --add-dir ignores folders that do not exist yet
     setup = scn.get("setup") or {}
     shims = setup.get("broken_tools") or []
     if shims:
