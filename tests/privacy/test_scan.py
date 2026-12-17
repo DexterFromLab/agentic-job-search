@@ -239,3 +239,21 @@ def test_history_mode_checks_commit_messages(repo: Path, no_denylist: Path, caps
 def test_staged_mode_outside_git_is_usage_error(tmp_path: Path, no_denylist: Path, monkeypatch) -> None:
     monkeypatch.chdir(tmp_path)
     assert scan.run(["--staged", "--denylist", str(no_denylist)]) == 3
+
+
+def test_ajs_privacy_scan_command(tmp_path: Path, no_denylist: Path, monkeypatch, capsys) -> None:
+    """`ajs privacy scan` follows the CLI exit-code convention (2 = blocked) and never prints values."""
+    from ajs.cli import main
+
+    tree = tmp_path / "tree"
+    tree.mkdir()
+    (tree / "ok.md").write_text("Alex Example\n", encoding="utf-8")
+    monkeypatch.chdir(tmp_path)
+    assert main(["privacy", "scan", "--path", str(tree), "--denylist", str(no_denylist)]) == 0
+    (tree / "leak.md").write_text(FAKE_SECRETS["github-token"] + "\n", encoding="utf-8")
+    capsys.readouterr()
+    assert main(["privacy", "scan", "--json", "--path", str(tree), "--denylist", str(no_denylist)]) == 2
+    out = capsys.readouterr().out
+    assert '"blocking": 1' in out and '"rule": "github-token"' in out
+    assert FAKE_SECRETS["github-token"] not in out
+    assert main(["privacy", "scan", "--path", str(tmp_path / "missing"), "--denylist", str(no_denylist)]) == 1

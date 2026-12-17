@@ -268,30 +268,26 @@ def iter_history(repo: Path):
             yield f"commit {sha[:10]}", entry.replace("\x00", "\n").encode()
 
 
-def run(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(prog="ajs privacy scan", description=__doc__.split("\n\n")[0])
-    mode = ap.add_mutually_exclusive_group()
-    mode.add_argument("--staged", action="store_true", help="scan the git index (pre-commit)")
-    mode.add_argument("--history", action="store_true", help="scan all blobs and commit metadata in git history")
-    mode.add_argument("--path", help="scan a file or directory (default: tracked + untracked-not-ignored files)")
-    ap.add_argument("--denylist", help="private denylist file (kept outside the repository)")
-    ap.add_argument("--quiet", action="store_true", help="print only the summary line")
-    args = ap.parse_args(argv)
+class ScanError(Exception):
+    """The scan could not run (not a git repository, path not found)."""
 
+
+def collect(
+    *, staged: bool = False, history: bool = False, path: str | None = None, denylist: str | None = None
+) -> tuple[int, list[Finding], Denylist]:
+    """Scan one source and return ``(items scanned, findings, denylist used)``."""
     cwd = Path.cwd()
     repo = repo_root(cwd)
-    deny = Denylist.load(resolve_denylist(args.denylist, repo))
+    deny = Denylist.load(resolve_denylist(denylist, repo))
 
-    if args.staged or args.history:
+    if staged or history:
         if repo is None:
-            print("privacy scan: not inside a git repository", file=sys.stderr)
-            return 3
-        source = iter_staged(repo) if args.staged else iter_history(repo)
-    elif args.path:
-        base = Path(args.path).expanduser().resolve()
+            raise ScanError("not inside a git repository")
+        source = iter_staged(repo) if staged else iter_history(repo)
+    elif path:
+        base = Path(path).expanduser().resolve()
         if not base.exists():
-            print(f"privacy scan: path not found: {args.path}", file=sys.stderr)
-            return 3
+            raise ScanError(f"path not found: {path}")
         # Inside the repository a directory is scanned like git sees it (ignored files skipped);
         # an explicitly named file, or anything outside the repository, is scanned as is.
         inside_repo = repo is not None and (base == repo.resolve() or repo.resolve() in base.parents)
@@ -304,17 +300,39 @@ def run(argv: list[str] | None = None) -> int:
     for name, data in source:
         files += 1
         findings += scan_blob(name, data, deny)
+    return files, findings, deny
 
-    blocking = [f for f in findings if f.blocking]
+
+def summary_line(files: int, findings: list[Finding], deny: Denylist) -> str:
+    blocking = sum(1 for f in findings if f.blocking)
+    denylist_state = f"denylist: {len(deny.block)} block / {len(deny.warn)} warn" if deny.block or deny.warn else "denylist: none"
+    return f"privacy scan: {files} item(s), {blocking} blocking, {len(findings) - blocking} warning(s); {denylist_state}"
+
+
+def add_arguments(ap: argparse.ArgumentParser) -> None:
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--staged", action="store_true", help="scan the git index (pre-commit)")
+    mode.add_argument("--history", action="store_true", help="scan all blobs and commit metadata in git history")
+    mode.add_argument("--path", help="scan a file or directory (default: tracked + untracked-not-ignored files)")
+    ap.add_argument("--denylist", help="private denylist file (kept outside the repository)")
+    ap.add_argument("--quiet", action="store_true", help="print only the summary line")
+
+
+def run(argv: list[str] | None = None) -> int:
+    """Standalone entry point (pre-commit hook): exit 0 clean, 1 blocking findings, 3 scan error."""
+    ap = argparse.ArgumentParser(prog="scan.py", description=__doc__.split("\n\n")[0])
+    add_arguments(ap)
+    args = ap.parse_args(argv)
+    try:
+        files, findings, deny = collect(staged=args.staged, history=args.history, path=args.path, denylist=args.denylist)
+    except ScanError as exc:
+        print(f"privacy scan: {exc}", file=sys.stderr)
+        return 3
     if not args.quiet:
         for f in findings:
             print(f.render())
-    denylist_state = f"denylist: {len(deny.block)} block / {len(deny.warn)} warn" if deny.block or deny.warn else "denylist: none"
-    print(
-        f"privacy scan: {files} item(s), {len(blocking)} blocking, {len(findings) - len(blocking)} warning(s); {denylist_state}",
-        file=sys.stderr,
-    )
-    return 1 if blocking else 0
+    print(summary_line(files, findings, deny), file=sys.stderr)
+    return 1 if any(f.blocking for f in findings) else 0
 
 
 if __name__ == "__main__":
