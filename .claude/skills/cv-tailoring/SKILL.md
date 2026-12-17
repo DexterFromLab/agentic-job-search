@@ -44,7 +44,7 @@ When the user corrects a claim ("I only know Kubernetes at a basic level, never 
 
 ### External profiles (consistency)
 
-After a master CV change, list the public profiles the user keeps (professional network, job boards) that may now differ, with the specific differences. If the user wants them updated: propose the exact text, get approval, the user applies it (or you apply it in the visible browser only with their yes), then verify by reloading. Sharing, publishing or notifying their network stays with the user.
+After a master CV change, list the public profiles the user keeps (professional network, job boards) that may now differ, with the specific differences. If the user wants them updated: propose the exact text and the user applies it themselves; then check the result from text or a screenshot the user gives you. Never edit a profile on a professional network (LinkedIn, XING and similar) through a browser tool: their terms forbid automated use and it puts the user's account at risk. Sharing, publishing or notifying their network stays with the user.
 
 ## Delegation
 

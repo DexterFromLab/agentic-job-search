@@ -127,6 +127,8 @@ class BrowserSession:
             self.page.wait_for_timeout(wait_ms)
         if is_dashboard_url(self.page.url, self.paths):
             raise NavigationRefused("The page redirected to the dashboard; stopped.")
+        if is_manual_only_url(self.page.url):
+            raise NavigationRefused("The page redirected to a professional network (LinkedIn, XING); stopped.")
 
     def screenshot(self, path: Path, *, full_page: bool = True) -> Path | None:
         from playwright.sync_api import Error as PlaywrightError
@@ -146,6 +148,20 @@ def check_navigation(url: str, paths: DataPaths | None) -> None:
         raise NavigationRefused(f"Only web pages (http/https) can be opened, not '{text[:60]}'.")
     if is_dashboard_url(text, paths):
         raise NavigationRefused("The automation browser never opens the dashboard or approval pages.")
+    if is_manual_only_url(text):
+        raise NavigationRefused(
+            "Professional networks (LinkedIn, XING) forbid automated use: the user applies there in their own browser."
+        )
+
+
+def is_manual_only_url(url: str) -> bool:
+    """Sites whose terms forbid bots: never opened, filled or submitted by the automation browser."""
+    from urllib.parse import urlsplit
+
+    from ..sources.liveness import MANUAL_ONLY_HOSTS
+
+    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    return any(host == h or host.endswith("." + h) for h in MANUAL_ONLY_HOSTS)
 
 
 @contextlib.contextmanager

@@ -6,7 +6,7 @@ Read this at onboarding stage 2, or whenever `uv run ajs …` fails because the 
 
 | Check | How | If missing |
 |---|---|---|
-| `uv` (Python project tool) | `uv --version` or `command -v uv` | Explain: "uv is a small tool that installs this project's Python parts." Point the user to the official uv installation page and wait. Do not install it yourself. |
+| `uv` (Python project tool) | `uv --version`, `command -v uv`, or `~/.local/bin/uv --version` | Explain: "uv is a small tool that installs this project's Python parts." Offer to install it with its official installer (about 30 seconds): `curl -LsSf https://astral.sh/uv/install.sh \| sh`. Run it only after the user's yes; tell them a confirmation box will appear and that they should choose Yes. Then check `~/.local/bin/uv --version`; if `uv` is still not found by name, ask the user to restart Claude Code (type `/exit`, then `claude` in the same folder) and continue there. |
 | Project environment (`.venv/`) | Does `.venv` exist in the repository folder? | Ask before step 2. |
 | Python 3.11+ | `uv run ajs doctor` reports it (uv can provide Python itself) | Follow the doctor's message. |
 
@@ -22,14 +22,14 @@ Ask: "To run the job-search tools I need to install their Python packages into t
 
 ## 3. Check the result
 
-Run `uv run ajs doctor` (use `--json` to read it). It reports Python, required and optional dependencies, LaTeX, the optional browser module, and the data home (location, whether it is safe, whether it is initialized). Read it to the user in one or two sentences; mention only what affects them.
+Run `uv run ajs doctor` (use `--json` to read it). It reports Python, required and optional dependencies, the system `python3` the safety hooks need, LaTeX, the optional browser module and its browser download, and the data home (location, whether it is safe, whether it is initialized). Read it to the user in one or two sentences; mention only what affects them.
 
 Optional parts, offered only when relevant:
 
 | Part | Needed for | How (after a yes) | Without it |
 |---|---|---|---|
 | Browser module | `policies.autonomy` of `fill_forms` or `submit_with_approval` | `uv sync --extra browser`, then the browser download the doctor names (for example `uv run playwright install chromium`) | You prepare the package and give the user the link; they fill and send the form themselves. |
-| LaTeX (`pdflatex`) | The LaTeX CV look | A system package; the user installs it (show the command for their system, they run it) | CVs are rendered with the HTML engine (`uv run ajs cv render V --engine html`). |
+| LaTeX (`pdflatex`) | The LaTeX CV look | A system package that needs the user's password. Give the exact command for their system and ask them to type it in the Claude Code prompt with a leading `!` (for example `! sudo apt install texlive-latex-recommended texlive-latex-extra lmodern`), so they enter the password themselves. | CVs become PDFs through the browser module if it is installed, otherwise as HTML that the user saves as PDF (see `cv-tailoring`, "PDF without LaTeX"). |
 | Mail connector | Reading recruitment mail automatically | The user connects it in Claude Code and signs in themselves | The user pastes e-mails; you record them with `--provider manual`. |
 
 ## 4. The data home
@@ -45,7 +45,7 @@ Tell the user: "Your data stays on this computer in <full path>. Nothing in it i
 
 ## 5. Dashboard
 
-- Start it at the end of onboarding, after asking: `uv run ajs dashboard start` (add `--port N` if the default port is busy). It listens only on this computer.
+- Offer it right after the data home is created, so the user can watch their profile fill up: `uv run ajs dashboard start` (add `--port N` if the default port is busy). It listens only on this computer. Mention that its pages are in English, while the conversation stays in their language.
 - Give the user the exact address from the output. `uv run ajs dashboard status` shows it later; `uv run ajs dashboard stop` stops it.
 - Do not start it again unasked in later sessions if the user said they do not want it running.
 

@@ -209,7 +209,7 @@ def test_inspect_and_fill_never_reach_a_forward_click():
 @pytest.mark.parametrize("url", [
     "http://127.0.0.1:8765/approvals/1", "http://localhost:8765/", "http://[::1]:8765/decisions",
     "http://127.0.0.1:9000/approvals/2", "http://127.0.0.1:9000/settings/autonomy", "file:///etc/passwd",
-    "javascript:alert(1)",
+    "javascript:alert(1)", "https://www.linkedin.com/jobs/view/123/", "https://de.xing.com/jobs/x-123",
 ])
 def test_browser_refuses_the_dashboard(ahome, url):
     from ajs.automation.browser import NavigationRefused, check_navigation
