@@ -24,11 +24,20 @@ def test_reads_with_seeded_data(api, seeded):
 
 
 def test_no_privileged_endpoints(client, seeded):
-    paths = set(client.app.openapi()["paths"]) | {getattr(route, "path", "") for route in client.app.routes}
+    # The JSON API is what the agent can reach; approvals live only in the dashboard (HTML forms).
+    paths = set(client.app.openapi()["paths"])
+    assert len(paths) >= 30 and all(p.startswith("/api/") for p in paths)  # the schema really lists the API
     assert not any("approv" in p or "submission" in p or "package" in p for p in paths)
-    assert client.post("/api/decisions", json={"question": "x"}).status_code in (404, 405)
-    assert client.post("/api/local-rules", json={"kind": "lesson", "text": "x", "reason": "y"}).status_code in (404, 405)
-    assert client.put("/api/profile", json={"policies": {"autonomy": "fill_forms"}}).status_code in (404, 405)
+    for method, path, body in (
+        ("post", "/api/approvals", {"package_id": 1}),
+        ("post", "/api/application-packages", {"application_id": 1}),
+        ("post", "/api/submissions", {"package_id": 1}),
+        ("post", "/api/decisions", {"question": "x"}),
+        ("post", "/api/local-rules", {"kind": "lesson", "text": "x", "reason": "y"}),
+        ("put", "/api/profile", {"policies": {"autonomy": "fill_forms"}}),
+        ("patch", "/api/profile", {"policies": {"autonomy": "submit_with_approval"}}),
+    ):
+        assert getattr(client, method)(path, json=body).status_code in (404, 405), (method, path)
     assert client.get("/api/approvals").status_code == 404
 
 
