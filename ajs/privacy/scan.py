@@ -63,7 +63,7 @@ ALLOWED_EMAIL_DOMAINS = (
 )
 PHONE_RE = re.compile(r"(?<![\w+])\+(?!00[\s\d])\d{1,3}[\s\-]?\(?\d{2,4}\)?(?:[\s\-]?\d{2,4}){2,4}\b")
 HOME_PATH_RE = re.compile(r"(?:/home/|/Users/|C:\\Users\\)([A-Za-z0-9._\-]+)")
-ALLOWED_HOME_USERS = {"user", "username", "you", "me", "example", "runner", "alex", "<user>", "USER", "$USER"}
+ALLOWED_HOME_USERS = {"user", "username", "you", "me", "example", "runner", "tester", "alex", "<user>", "USER", "$USER"}
 
 FORBIDDEN_FILE_RULES: list[tuple[str, re.Pattern[str]]] = [
     ("database-file", re.compile(r"\.(?:db|sqlite|sqlite3)(?:-wal|-shm|-journal)?$")),
