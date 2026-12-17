@@ -1421,18 +1421,24 @@ options:
 #### `ajs cv confirm`
 
 ```text
-usage: ajs cv confirm [-h] [--json] [--children] [--evidence EVIDENCE] ID [ID ...]
+usage: ajs cv confirm [-h] [--json] [--all] [--except ID [ID ...]] [--children]
+                      [--evidence EVIDENCE]
+                      [ID ...]
 
 Run only after the user said these facts are true and they can talk about them in an interview.
 
 positional arguments:
-  ID                   fact ids from `ajs cv show --unconfirmed`
+  ID                    fact ids from `ajs cv show --unconfirmed`
 
 options:
-  -h, --help           show this help message and exit
-  --json               machine-readable JSON output
-  --children           also confirm the bullets of the given roles and projects
-  --evidence EVIDENCE  how it was confirmed, e.g. "confirmed by the user in chat on 2026-01-15"
+  -h, --help            show this help message and exit
+  --json                machine-readable JSON output
+  --all                 every unconfirmed fact: only when the user said their whole CV is true
+                        (needs --evidence)
+  --except ID [ID ...]  with --all: facts the user excluded (a role or project excludes its
+                        bullets too)
+  --children            also confirm the bullets of the given roles and projects
+  --evidence EVIDENCE   how it was confirmed, e.g. "confirmed by the user in chat on 2026-01-15"
 ```
 
 #### `ajs cv variant`

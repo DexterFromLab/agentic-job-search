@@ -29,7 +29,7 @@ Read this at onboarding stage 4 and whenever you add or change facts. The master
 ## After writing
 
 1. `uv run ajs cv validate`; fix every error, read the warnings.
-2. Confirm facts with the user in small groups (see `interview-guide.md`); record each yes with `uv run ajs cv confirm ID… --evidence "…"` (`--children` also confirms the bullets of a role or project).
+2. Confirm facts with the user in small groups (see `interview-guide.md`); record each yes with `uv run ajs cv confirm ID… --evidence "…"` (`--children` also confirms the bullets of a role or project). When the user said the whole CV is true, use `uv run ajs cv confirm --all --except ID… --evidence "…"` after applying the exceptions they named.
 3. `uv run ajs cv show --unconfirmed`; anything still listed is not used in documents until confirmed.
 4. Tell the user in plain words what is recorded and what is still open.
 

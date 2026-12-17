@@ -43,7 +43,11 @@ def register(subparsers: Any) -> None:
         help="mark master CV facts as confirmed by the user (only the confirmed flag and evidence change)",
         description="Run only after the user said these facts are true and they can talk about them in an interview.",
     )
-    con.add_argument("ids", nargs="+", metavar="ID", help="fact ids from `ajs cv show --unconfirmed`")
+    con.add_argument("ids", nargs="*", metavar="ID", help="fact ids from `ajs cv show --unconfirmed`")
+    con.add_argument("--all", action="store_true", dest="all_facts",
+                     help="every unconfirmed fact: only when the user said their whole CV is true (needs --evidence)")
+    con.add_argument("--except", nargs="+", default=[], dest="exclude", metavar="ID",
+                     help="with --all: facts the user excluded (a role or project excludes its bullets too)")
     con.add_argument("--children", action="store_true", help="also confirm the bullets of the given roles and projects")
     con.add_argument("--evidence", help='how it was confirmed, e.g. "confirmed by the user in chat on 2026-01-15"')
     con.set_defaults(func=run_confirm)
@@ -216,7 +220,8 @@ def run_confirm(args: argparse.Namespace) -> int:
     paths = _paths()
     try:
         result = confirm_facts(
-            paths.master_cv_file, args.ids, evidence=args.evidence, children=args.children, backups_dir=paths.backups_dir
+            paths.master_cv_file, args.ids, evidence=args.evidence, children=args.children, backups_dir=paths.backups_dir,
+            all_unconfirmed=args.all_facts, exclude=args.exclude,
         )
     except MasterCVError as exc:
         fail(str(exc))

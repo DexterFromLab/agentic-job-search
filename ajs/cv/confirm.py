@@ -83,7 +83,12 @@ def _edits_for(text: str, node: yaml.MappingNode, fact_id: str, evidence: str | 
             inserts.append(f"{name}: {new}")
     if inserts:
         if node.flow_style:
-            raise MasterCVError(f"{fact_id}: written in inline {{...}} style; edit master-cv.yaml by hand")
+            # Inline {id: x, ...}: add the keys just before the closing brace.
+            close = text.rfind("}", node.start_mark.index, node.end_mark.index)
+            if close == -1:
+                raise MasterCVError(f"{fact_id}: written in an unusual inline style; edit master-cv.yaml by hand")
+            edits.append(_Edit(close, close, "".join(f", {line}" for line in inserts)))
+            return edits
         id_key, id_value = _pair(node, "id")  # type: ignore[misc]
         line_end = text.find("\n", id_value.end_mark.index)
         line_end = len(text) if line_end == -1 else line_end
@@ -99,8 +104,14 @@ def confirm_facts(
     evidence: str | None = None,
     children: bool = False,
     backups_dir: str | Path | None = None,
+    all_unconfirmed: bool = False,
+    exclude: list[str] | None = None,
 ) -> ConfirmResult:
     """Set ``confirmed: true`` on the given fact ids (and their bullets with ``children``).
+
+    ``all_unconfirmed`` confirms every fact that is not confirmed yet, except the ids in
+    ``exclude`` and their bullets: for a user who said their whole CV is true, with named
+    exceptions. It needs ``evidence`` (the user's words).
 
     Unknown ids raise MasterCVError and nothing is written. The original file is copied to
     ``backups_dir`` first; if the result does not validate, the original is restored.
@@ -115,13 +126,35 @@ def confirm_facts(
         raise MasterCVError("the master CV is empty")
 
     wanted = [i.strip() for i in ids if i and i.strip()]
-    if not wanted:
-        raise MasterCVError("give at least one fact id (see `ajs cv show --unconfirmed`)")
+    skipped = [i.strip() for i in exclude or [] if i and i.strip()]
     nodes = list(_mappings(root))
     known = {fid for _n, fid, _p in nodes}
-    unknown = [i for i in wanted if i not in known]
+    unknown = [i for i in wanted + skipped if i not in known]
     if unknown:
         raise MasterCVError("unknown fact id(s): " + ", ".join(unknown) + " (see `ajs cv show`)")
+    if all_unconfirmed:
+        if wanted:
+            raise MasterCVError("give either fact ids or --all, not both")
+        if not (evidence or "").strip():
+            raise MasterCVError('--all needs --evidence with the user\'s words, e.g. "the user said the whole CV is true, on 2026-01-15"')
+        parent_of = {fid: parent for _n, fid, parent in nodes}
+
+        def excluded(fid: str | None) -> bool:
+            while fid is not None:
+                if fid in skipped:
+                    return True
+                fid = parent_of.get(fid)
+            return False
+
+        def is_confirmed(node: yaml.MappingNode) -> bool:
+            current = _pair(node, "confirmed")
+            return current is not None and isinstance(current[1], yaml.ScalarNode) and current[1].value.lower() == "true"
+
+        wanted = [fid for node, fid, _p in nodes if not is_confirmed(node) and not excluded(fid)]
+        if not wanted:
+            return ConfirmResult()
+    elif not wanted:
+        raise MasterCVError("give at least one fact id (see `ajs cv show --unconfirmed`), or --all")
 
     targets = set(wanted)
     if children:

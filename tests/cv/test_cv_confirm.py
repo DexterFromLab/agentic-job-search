@@ -73,11 +73,14 @@ def test_unknown_id_writes_nothing(master_file: Path) -> None:
     assert master_file.read_text(encoding="utf-8") == before
 
 
-def test_inline_mapping_without_flag_is_refused(tmp_path: Path) -> None:
+def test_inline_mapping_without_flag_gets_the_keys_inline(tmp_path: Path) -> None:
     path = tmp_path / "master-cv.yaml"
     path.write_text("schema_version: 1\nperson: {name: Alex Example}\nskills:\n  - {id: sk-go, name: Go}\n", encoding="utf-8")
-    with pytest.raises(MasterCVError, match="by hand"):
-        confirm_facts(path, ["sk-go"])
+    result = confirm_facts(path, ["sk-go"], evidence="said yes in chat")
+    assert result.confirmed == ["sk-go"]
+    text = path.read_text(encoding="utf-8")
+    assert "  - {id: sk-go, name: Go, confirmed: true, evidence:" in text
+    assert yaml.safe_load(text)["skills"][0]["evidence"] == "said yes in chat"
 
 
 def test_cli_confirm(home, cli) -> None:
@@ -89,3 +92,18 @@ def test_cli_confirm(home, cli) -> None:
     assert out.code == 0, out.err
     assert out.json()["confirmed"] == ["acme-k8s"]
     assert cli("cv", "confirm", "missing-id").code == 1
+
+
+def test_all_with_exceptions_needs_the_users_words(master_file: Path) -> None:
+    with pytest.raises(MasterCVError, match="evidence"):
+        confirm_facts(master_file, [], all_unconfirmed=True)
+    result = confirm_facts(
+        master_file, [], all_unconfirmed=True, exclude=["sum-draft", "exp-initrode"],
+        evidence="the user said the whole CV is true except the summary, on 2026-01-15",
+    )
+    master = load_master(master_file)
+    assert "acme-k8s" in result.confirmed and master.is_confirmed("acme-k8s")
+    assert not master.is_confirmed("sum-draft") and not master.is_confirmed("exp-initrode")
+    assert "sum-draft" not in result.confirmed and "exp-initrode" not in result.confirmed
+    with pytest.raises(MasterCVError, match="either"):
+        confirm_facts(master_file, ["acme-k8s"], all_unconfirmed=True, evidence="x")
