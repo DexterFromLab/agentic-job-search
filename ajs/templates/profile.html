@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Profile{% endblock %}
+{% macro listing(items) -%}
+{%- if items -%}{{ m.tag_list(items) }}{%- else -%}<span class="muted">not set</span>{%- endif -%}
+{%- endmacro %}
+{% macro value(v) -%}
+{%- if v is none or v == '' -%}<span class="muted">not set</span>
+{%- elif v is sameas true -%}yes{%- elif v is sameas false -%}no
+{%- elif v is mapping -%}{% for k, x in v|dictsort %}{{ k }}: {{ x }}{% if not loop.last %}; {% endif %}{% else %}<span class="muted">none</span>{% endfor %}
+{%- elif v is iterable and v is not string -%}{{ listing(v) }}
+{%- else -%}{{ v }}{%- endif -%}
+{%- endmacro %}
+{% block content %}
+{% set c = p.candidate or {} %}{% set mk = p.market or {} %}{% set t = p.target or {} %}{% set comp = p.compensation or {} %}
+<hgroup>
+  <h1>Your profile</h1>
+  <p class="muted">What Claude uses to search and evaluate offers. To change something, tell Claude (for example: "my minimum salary is ...").</p>
+</hgroup>
+
+{% if not exists %}
+<div class="banner warn-banner"><strong>Your profile is not set up yet.</strong> Ask Claude: <em>"help me set up my job search"</em>.</div>
+{% endif %}
+{% if errors %}
+<div class="banner warn-banner">
+  <strong>The profile file has problems.</strong> Ask Claude to fix them:
+  <ul class="compact-list">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+{% if warnings %}
+<div class="banner"><strong>Notes about the profile file:</strong>
+  <ul class="compact-list">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+</div>
+{% endif %}
+
+<div class="grid">
+  <article>
+    <header><strong>About you</strong></header>
+    <dl class="fields">
+      <dt>Name on documents</dt><dd>{{ value(c.display_name) }}</dd>
+      <dt>Language with Claude</dt><dd>{{ value(c.conversation_language) }}</dd>
+      <dt>Document languages</dt><dd>{{ listing(c.document_languages) }}</dd>
+      <dt>Time zone</dt><dd>{{ value(c.timezone) }}</dd>
+    </dl>
+  </article>
+  <article>
+    <header><strong>Where you want to work</strong></header>
+    <dl class="fields">
+      <dt>Country</dt><dd>{{ value(mk.country) }}</dd>
+      <dt>Cities</dt><dd>{{ listing(mk.cities) }}</dd>
+      <dt>Work modes</dt><dd>{% if mk.work_modes %}{{ m.tag_list(mk.work_modes|map('string')|map('replace', 'onsite', 'on-site')|list) }}{% else %}<span class="muted">not set</span>{% endif %}</dd>
+      <dt>Open to relocation</dt><dd>{{ value(mk.relocation) }}</dd>
+      <dt>Sources to search</dt><dd>{{ listing(mk.sources) }}</dd>
+    </dl>
+  </article>
+</div>
+
+<div class="grid">
+  <article>
+    <header><strong>What you are looking for</strong></header>
+    <dl class="fields">
+      <dt>Roles</dt><dd>{{ listing(t.roles) }}</dd>
+      <dt>Seniority</dt><dd>{{ listing(t.seniority) }}</dd>
+      <dt>Industries</dt><dd>{{ listing(t.industries) }}</dd>
+      <dt>Industries to avoid</dt><dd>{{ listing(t.avoid_industries) }}</dd>
+    </dl>
+  </article>
+  <article>
+    <header><strong>Hard “no”</strong> <small class="muted">offers with these are skipped</small></header>
+    {% if p.exclusions %}
+    <ul class="flag-list">{% for d in p.exclusions %}<li class="flag flag-red"><span>{{ d }}</span></li>{% endfor %}</ul>
+    {% else %}<p class="muted small">None set.</p>{% endif %}
+  </article>
+</div>
+
+<div class="grid">
+  <article>
+    <header><strong>Pay</strong></header>
+    <dl class="fields">
+      <dt>Currency</dt><dd>{{ value(comp.currency) }}</dd>
+      <dt>Minimum per month</dt><dd>{{ comp.minimum_monthly|money(comp.currency) if comp.minimum_monthly is not none else 'not set' }}</dd>
+      <dt>Contract types</dt><dd>{% if comp.contract_types %}{{ m.tag_list(comp.contract_types|map('string')|list) }}{% else %}<span class="muted">not set</span>{% endif %}</dd>
+    </dl>
+    <h5>Your exchange rates</h5>
+    {% if rates %}
+    <table><tbody>{% for code, rate in rates %}<tr><td>1 {{ code }}</td><td>= {{ rate }} {{ comp.currency or '' }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<p class="muted small">None. Salaries in other currencies cannot be compared until you add a rate.</p>{% endif %}
+    <p class="small muted">Monthly amounts: hour × 168, day × 21, year ÷ 12. Taxes are not included.</p>
+  </article>
+  <article>
+    <header><strong>Rules Claude follows</strong></header>
+    <dl class="fields">
+      {% for key, v in (p.policies or {}).items() %}
+      <dt>{{ key|replace('_', ' ')|capitalize }}</dt><dd>{{ value(v) }}</dd>
+      {% endfor %}
+    </dl>
+  </article>
+</div>
+
+<div class="grid">
+  <article>
+    <header><strong>Standard answers</strong> <small class="muted">reused in application forms</small></header>
+    {% if p.standard_answers %}
+    <dl class="fields">{% for k, v in p.standard_answers|dictsort %}<dt>{{ k|replace('_', ' ')|capitalize }}</dt><dd class="prose">{{ value(v) }}</dd>{% endfor %}</dl>
+    {% else %}<p class="muted small">None yet. Claude asks you once and remembers the answers here.</p>{% endif %}
+  </article>
+  <article>
+    <header><strong>Connections</strong></header>
+    <dl class="fields">
+      {% for key, v in (p.integrations or {}).items() %}<dt>{{ key|replace('_', ' ')|capitalize }}</dt><dd>{{ value(v) }}</dd>{% endfor %}
+      <dt>Set-up finished</dt><dd>{{ value((p.onboarding or {}).completed) }}</dd>
+    </dl>
+  </article>
+</div>
+{% endblock %}

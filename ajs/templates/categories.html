@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Categories{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Categories</h1>
+  <p class="muted">Offers and companies grouped by category, tag, type and industry</p>
+</hgroup>
+
+<section>
+  <h2>Offers by category</h2>
+  {% if by_category %}
+  <div class="card-grid">
+    {% for group in by_category %}
+    <article>
+      <header><a href="/offers?category={{ group.key|urlencode }}"><strong>{{ group.label }}</strong></a> <span class="badge">{{ group.offers|length }}</span></header>
+      <ul class="compact-list">
+        {% for b in group.offers[:8] %}
+        <li><a href="/offers/{{ b.id }}">{{ b.title }}</a> <small class="muted">{{ b.company_name or 'employer not named' }}</small> {{ m.grade_badge(b.latest_grade, b.latest_score, b.hard_blockers) }}</li>
+        {% endfor %}
+        {% if group.offers|length > 8 %}<li><a href="/offers?category={{ group.key|urlencode }}">… all ({{ group.offers|length }})</a></li>{% endif %}
+      </ul>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}{{ m.empty("No offers with a category yet. Claude fills in categories when it adds offers.") }}{% endif %}
+</section>
+
+<section>
+  <h2>Tags</h2>
+  {% if by_tag %}
+  <div class="card-grid">
+    {% for group in by_tag %}
+    <article>
+      <header><strong>{{ group.tag.name }}</strong> <small class="muted">{{ label('tag_kind', group.tag.kind) }}</small></header>
+      {% if group.offers %}
+      <p class="small muted">Offers ({{ group.offers|length }})</p>
+      <ul class="compact-list">{% for b in group.offers %}<li><a href="/offers/{{ b.id }}">{{ b.title }}</a> <small class="muted">{{ b.company_name or '' }}</small></li>{% endfor %}</ul>
+      {% endif %}
+      {% if group.companies %}
+      <p class="small muted">Companies ({{ group.companies|length }})</p>
+      <ul class="compact-list">{% for c in group.companies %}<li><a href="/companies/{{ c.id }}">{{ c.name }}</a></li>{% endfor %}</ul>
+      {% endif %}
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}{{ m.empty("No tags yet. Claude adds tags to offers and companies as it learns about them.") }}{% endif %}
+</section>
+
+<div class="grid">
+  <section>
+    <h2>Companies by type</h2>
+    {% if by_type %}
+    <dl class="groups">
+      {% for name, companies in by_type %}
+      <dt>{{ name }} <span class="badge">{{ companies|length }}</span></dt>
+      <dd>{% for c in companies %}<a href="/companies/{{ c.id }}">{{ c.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      {% endfor %}
+    </dl>
+    {% else %}{{ m.empty("No companies yet. Ask Claude: 'find jobs for me'.") }}{% endif %}
+  </section>
+  <section>
+    <h2>Companies by industry</h2>
+    {% if by_industry %}
+    <dl class="groups">
+      {% for name, companies in by_industry %}
+      <dt>{{ name }} <span class="badge">{{ companies|length }}</span></dt>
+      <dd>{% for c in companies %}<a href="/companies/{{ c.id }}">{{ c.name }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</dd>
+      {% endfor %}
+    </dl>
+    {% else %}{{ m.empty("No companies yet. Ask Claude: 'find jobs for me'.") }}{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ r.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="/recruiters">Recruiters</a></li><li>{{ r.name }}</li></ul></nav>
+<hgroup>
+  <h1>{{ r.name }}</h1>
+  <p>{{ r.role or '' }}{% if data.company %}{% if r.role %} · {% endif %}<a href="/companies/{{ data.company.id }}">{{ data.company.name }}</a>{% endif %}</p>
+</hgroup>
+
+<div class="grid">
+  <article>
+    <header><strong>Contact</strong></header>
+    <dl class="fields">
+      <dt>E-mail</dt><dd>{{ r.email or '—' }}</dd>
+      <dt>Phone</dt><dd>{{ r.phone or '—' }}</dd>
+      <dt>LinkedIn</dt><dd>{{ m.ext_link(r.linkedin_url, 'profile') }}</dd>
+      <dt>First contact</dt><dd>{{ r.first_contact_at|d }}</dd>
+    </dl>
+  </article>
+  <article>
+    <header><strong>What we know</strong></header>
+    {{ m.text_section("How they run conversations", r.style) }}
+    {{ m.text_section("Notes", r.notes) }}
+    {% if not r.style and not r.notes %}<p class="muted small">No notes yet.</p>{% endif %}
+  </article>
+</div>
+
+<div class="grid">
+  <section>
+    <h2>Contacts</h2>
+    {% if data.events %}
+    <ul class="timeline">
+      {% for e in data.events %}
+      <li class="ev ev-{{ e.type }}">
+        <small class="muted">{{ e.at|dt }} · {{ label('event_type', e.type) }}</small>
+        {% if e.type == 'status_change' and e.to_status %}<div>{% if e.from_status %}{{ m.status_badge(e.from_status) }} → {% endif %}{{ m.status_badge(e.to_status) }}</div>{% endif %}
+        {% if e.summary %}<div class="prose">{{ e.summary }}</div>{% endif %}
+        <small><a href="/applications/{{ e.application_id }}">{{ e.offer_title }}</a>{% if e.company_name %} · {{ e.company_name }}{% endif %}</small>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}{{ m.empty("No contacts recorded with this person.") }}{% endif %}
+  </section>
+  <section>
+    <h2>Interviews</h2>
+    {% if data.interviews %}
+    <ul>
+      {% for i in data.interviews %}
+      <li>{{ i.scheduled_at|dt }} · {{ label('interview_kind', i.kind) }} · <a href="/applications/{{ i.application_id }}">{{ i.offer_title }}</a>
+        {% if i.impressions %}<div class="prose small">{{ i.impressions }}</div>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    {% else %}{{ m.empty("No interviews with this person.") }}{% endif %}
+  </section>
+</div>
+{% endblock %}

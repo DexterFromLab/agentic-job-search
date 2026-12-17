@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Rules{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Rules Claude follows in your search</h1>
+  <p class="muted">Preferences, policies and lessons learned from your corrections. Read-only here: to change a rule, tell Claude.</p>
+</hgroup>
+
+<section>
+  <h2>Active <span class="muted">{{ active_rules|length }}</span></h2>
+  {% if active_rules %}
+  <div class="overflow-auto"><table class="striped">
+    <thead><tr><th>#</th><th>Rule</th><th>Kind</th><th>Why</th><th>Since</th></tr></thead>
+    <tbody>
+    {% for r in active_rules %}
+      <tr id="rule-{{ r.id }}">
+        <td>{{ r.id }}</td>
+        <td>{{ r.text }}{% if r.id in due_ids %} <span class="badge warn" title="Planned review date has passed">review due</span>{% elif r.review_at %} <small class="muted">review on {{ r.review_at|d }}</small>{% endif %}
+          {% if r.supersedes_id %}<br><small class="muted">replaces <a href="#rule-{{ r.supersedes_id }}">#{{ r.supersedes_id }}</a></small>{% endif %}</td>
+        <td>{{ label('rule_kind', r.kind) }}<br><small class="muted">{{ label('rule_origin', r.origin) }}</small></td>
+        <td class="prose small">{{ r.reason or '—' }}</td>
+        <td class="nowrap">{{ r.created_at|d }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ m.empty("No rules yet. When you correct Claude (for example 'never suggest jobs with night shifts'), it saves the rule here.") }}
+  {% endif %}
+</section>
+
+<section>
+  <h2>History</h2>
+  {% if history %}
+  <ul class="rule-history">
+    {% for r in history %}
+    <li id="rule-{{ r.id }}"><span class="badge">{{ label('rule_status', r.status) }}</span> <span class="muted">#{{ r.id }}</span> {{ r.text }}
+      <small class="muted"> · {{ r.updated_at|d }}{% if r.id in replaced_by %} · replaced by <a href="#rule-{{ replaced_by[r.id].id }}">#{{ replaced_by[r.id].id }}</a>{% endif %}</small>
+      {% if r.reason %}<div class="prose small muted">{{ r.reason }}</div>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ m.empty("No replaced or retired rules. Rules are never deleted, so their history shows up here.") }}{% endif %}
+</section>
+{% endblock %}

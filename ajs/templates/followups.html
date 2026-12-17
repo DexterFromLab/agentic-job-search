@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Follow-ups{% endblock %}
+{% macro rows(items) -%}
+<div class="overflow-auto"><table class="striped">
+  <thead><tr><th>Application</th><th>Status</th><th>Last activity</th><th>Follow up on</th><th></th></tr></thead>
+  <tbody>
+  {% for f in items %}
+    <tr>
+      <td><a href="/applications/{{ f.application_id }}"><strong>{{ f.title or 'Application #' ~ f.application_id }}</strong></a><br><small class="muted">{{ f.company or 'employer not named' }}</small></td>
+      <td>{{ m.status_badge(f.status) }}</td>
+      <td class="nowrap">{{ f.last_activity_at|d }}<br><small class="muted">{{ f.days_quiet }} days ago</small></td>
+      <td class="nowrap">{{ f.due_at|d }}</td>
+      <td>{% if f.likely_ghosted %}<span class="badge st-ghosted">probably no reply coming</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+{%- endmacro %}
+{% block content %}
+<hgroup>
+  <h1>Follow-ups</h1>
+  <p class="muted">Applications with no news for {{ followup_after_days }} days or more. After {{ ghosted_after_days }} days without any reply an application probably will not get one.</p>
+</hgroup>
+
+<section>
+  <h2>Due now <span class="muted">{{ overdue|length }}</span></h2>
+  {% if overdue %}
+  {{ rows(overdue) }}
+  <p class="small muted">Ask Claude: "write follow-up messages for these applications".</p>
+  {% else %}
+  {{ m.empty("Nothing to follow up on right now. Claude will remind you when an application has been quiet for too long.") }}
+  {% endif %}
+</section>
+
+<section>
+  <h2>Coming up in the next 7 days</h2>
+  {% if soon %}{{ rows(soon) }}{% else %}{{ m.empty("No follow-ups coming up this week.") }}{% endif %}
+</section>
+{% endblock %}

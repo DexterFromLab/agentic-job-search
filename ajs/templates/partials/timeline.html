@@ -1,0 +1,19 @@
+{% import "_macros.html" as m %}
+<section id="timeline-{{ app_id }}" class="timeline-wrap">
+  <form hx-post="/ui/applications/{{ app_id }}/events" hx-target="#timeline-{{ app_id }}" hx-swap="outerHTML">
+    <fieldset role="group">
+      <select name="type" aria-label="What happened">
+        {% for k, v in LABELS.event_type.items() if k not in ('status_change', 'submission_unconfirmed') %}<option value="{{ k }}">{{ v }}</option>{% endfor %}
+      </select>
+      <input name="summary" placeholder="Note, e-mail, call, impressions after an interview…" aria-label="Text" required>
+      <button type="submit" class="secondary">Add</button>
+    </fieldset>
+  </form>
+  {% if events %}
+  <ul class="timeline">
+    {% for e in events %}{{ m.event_item(e, recruiter_name=(recruiter_names or {}).get(e.recruiter_id)) }}{% endfor %}
+  </ul>
+  {% else %}
+  <p class="muted small">Nothing recorded yet.</p>
+  {% endif %}
+</section>

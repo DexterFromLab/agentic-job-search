@@ -1,0 +1,32 @@
+{% import "_macros.html" as m %}
+{% set a = bundle.application %}
+<article class="app-panel">
+  <header>
+    <strong>Application #{{ a.id }}</strong> {{ m.status_badge(a.status) }}
+    <small class="muted">
+      {% if a.applied_at %}sent {{ a.applied_at|d }}{% else %}not sent{% endif %}
+      {% if a.channel %} · {{ label('channel', a.channel) }}{% endif %}
+      {% if bundle.cv_version %} · CV: {{ bundle.cv_version.label }}{% endif %}
+    </small>
+    <a href="/applications/{{ a.id }}" class="small">details →</a>
+  </header>
+  {% if a.next_action %}<p class="small"><strong>Next step:</strong> {{ a.next_action }}{% if a.next_action_at %} <span class="muted">({{ a.next_action_at|dt }})</span>{% endif %}</p>{% endif %}
+  <form hx-post="/ui/applications/{{ a.id }}/status" hx-swap="none">
+    <fieldset role="group">
+      <select name="to_status" aria-label="New status">
+        {% for k, v in LABELS.status.items() %}<option value="{{ k }}"{% if k == a.status %} selected{% endif %}>{{ v }}</option>{% endfor %}
+      </select>
+      <input name="summary" placeholder="Comment (optional)" aria-label="Comment">
+      <button type="submit">Change status</button>
+    </fieldset>
+  </form>
+  {% if bundle.interviews %}
+  <h5>Interviews</h5>
+  <ul>
+    {% for i in bundle.interviews %}
+    <li>{{ i.scheduled_at|dt }} · {{ label('interview_kind', i.kind) }}{% if i.format %} ({{ label('interview_format', i.format) }}){% endif %}{% if i.interviewers %} · {{ i.interviewers }}{% endif %}{% if i.outcome %} · <em>{{ i.outcome }}</em>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% with app_id=a.id, events=bundle.events|reverse|list %}{% include "partials/timeline.html" %}{% endwith %}
+</article>

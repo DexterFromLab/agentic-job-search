@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Your decisions{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Your decisions</h1>
+  <p class="muted">Questions Claude needs you to answer. Answer here or simply in the chat.</p>
+</hgroup>
+
+<section>
+  <h2>Waiting for you <span class="muted">{{ pending|length }}</span></h2>
+  {% if pending %}
+  {% for d in pending %}
+  <article id="decision-{{ d.id }}">
+    <header><strong>{{ d.question }}</strong> <small class="muted">asked {{ d.created_at|dt }}</small></header>
+    {% if d.context %}<div class="prose small">{{ d.context }}</div>{% endif %}
+    {% if d.recommendation %}<p class="small"><strong>Claude suggests:</strong> {{ d.recommendation }}{% if d.rationale %} <span class="muted">— {{ d.rationale }}</span>{% endif %}</p>{% endif %}
+    <form hx-post="/ui/decisions/{{ d.id }}/answer" hx-swap="none">
+      {% if d.options %}
+      <div class="decision-options">
+        {% for opt in d.options %}<button type="submit" name="option" value="{{ opt }}" class="{% if opt == d.recommendation %}recommended{% else %}secondary{% endif %}">{{ opt }}</button>{% endfor %}
+      </div>
+      {% endif %}
+      <fieldset role="group">
+        <input name="answer" placeholder="{{ 'Add a comment (optional)' if d.options else 'Your answer' }}" aria-label="Your answer">
+        <button type="submit" class="outline">{{ 'Send comment only' if d.options else 'Answer' }}</button>
+      </fieldset>
+    </form>
+  </article>
+  {% endfor %}
+  {% else %}
+  {{ m.empty("Nothing is waiting for you. Claude will ask here when it needs your decision.") }}
+  {% endif %}
+</section>
+
+<section>
+  <h2>Recently answered</h2>
+  {% if answered %}
+  <ul>
+    {% for d in answered %}
+    <li><strong>{{ d.question }}</strong><br>
+      <span class="prose">{{ d.answer }}</span>
+      <small class="muted"> · {{ d.answered_at|dt }} · {{ label('answered_via', d.answered_via) }}</small></li>
+    {% endfor %}
+  </ul>
+  {% else %}{{ m.empty("No answered decisions yet.") }}{% endif %}
+</section>
+
+{% if cancelled %}
+<section>
+  <h2>Cancelled</h2>
+  <ul>{% for d in cancelled %}<li>{{ d.question }} <small class="muted">· {{ d.answered_at|dt }}{% if d.answer %} · {{ d.answer }}{% endif %}</small></li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% import "_macros.html" as m %}
+<article class="note">
+  <header>
+    <span class="badge">{{ label('note_kind', n.kind) }}</span>
+    {% if n.title %}<strong>{{ n.title }}</strong>{% endif %}
+    <small class="muted">· {{ n.collected_at|d }} · reliability: {{ label('reliability', n.reliability) }}{% if n.source_url or n.source_name %} · source: {{ m.ext_link(n.source_url, n.source_name) if n.source_url else n.source_name }}{% endif %}</small>
+  </header>
+  {{ n.content|md }}
+</article>

@@ -1,0 +1,101 @@
+{% macro status_badge(s) -%}
+{%- if s -%}<span class="badge st-{{ s }}">{{ label('status', s) }}</span>{%- else -%}<span class="muted">—</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro triage_badge(s) -%}
+<span class="badge tr-{{ s }}">{{ label('triage_status', s) }}</span>
+{%- endmacro %}
+
+{% macro grade_badge(grade, score=none, blockers=none) -%}
+{%- if blockers -%}<span class="badge grade-x grade" title="{{ blockers|join('; ') }}">Not possible</span>
+{%- elif not grade -%}<span class="muted" title="Not evaluated yet">—</span>
+{%- else -%}<span class="badge grade {{ grade_class(grade) }}" title="{{ label('grade', grade) }}{% if score is not none %} · {{ score }}/100{% endif %}">{{ grade }}{% if score is not none %} · {{ score }}{% endif %}</span>
+{%- endif -%}
+{%- endmacro %}
+
+{% macro tag_list(names) -%}
+{%- if names -%}<span class="tags">{% for t in names %}<span class="badge tag">{{ t }}</span>{% endfor %}</span>{%- endif -%}
+{%- endmacro %}
+
+{% macro empty(text) -%}
+<p class="empty">{{ text }}</p>
+{%- endmacro %}
+
+{% macro ext_link(url, text=none) -%}
+{%- if url and url|safe_url -%}<a href="{{ url|safe_url }}" target="_blank" rel="noopener noreferrer">{{ text or url }}</a>
+{%- elif url -%}{{ url }}{%- else -%}—{%- endif -%}
+{%- endmacro %}
+
+{% macro chart(id, cfg, cls='') -%}
+<div class="chart {{ cls }}"><canvas data-chart="cfg-{{ id }}" role="img" aria-label="Chart"></canvas></div>
+<script type="application/json" id="cfg-{{ id }}">{{ cfg|tojson }}</script>
+{%- endmacro %}
+
+{% macro text_section(title, value) -%}
+{%- if value -%}<section><h4>{{ title }}</h4><div class="prose">{{ value }}</div></section>{%- endif -%}
+{%- endmacro %}
+
+{% macro event_item(e, offer=none, company=none, recruiter_name=none) -%}
+<li class="ev ev-{{ e.type }}">
+  <small class="muted">{{ e.at|dt }} · {{ label('event_type', e.type) }}{% if e.actor %} · by {{ label('actor', e.actor) }}{% endif %}{% if recruiter_name %} · {{ recruiter_name }}{% endif %}</small>
+  {%- if e.type == 'status_change' and e.to_status %}
+  <div>{% if e.from_status %}{{ status_badge(e.from_status) }} → {% endif %}{{ status_badge(e.to_status) }}</div>
+  {%- endif %}
+  {%- if e.summary %}<div class="prose">{{ e.summary }}</div>{% endif %}
+  {%- if offer %}<small><a href="/applications/{{ e.application_id }}">{{ offer.title }}</a>{% if company %} · {{ company }}{% endif %}</small>{% endif %}
+</li>
+{%- endmacro %}
+
+{% macro cover_sections(sections) -%}
+{% for s in sections %}
+<div class="cover-section">
+  <div class="cover-head"><strong>{{ s.title or 'Text' }}</strong>
+    <button type="button" class="outline secondary copy-btn" data-copy="{{ s.body }}">Copy</button></div>
+  <div class="cover-body">{{ s.body }}</div>
+</div>
+{% else %}
+<p class="muted">No text prepared yet. Ask Claude: "prepare the text for this application".</p>
+{% endfor %}
+{%- endmacro %}
+
+{% macro send_packet(item, total) -%}
+{% set a = item.app %}{% set o = item.offer %}
+<details class="packet"{% if item.position == 1 %} open{% endif %}>
+  <summary><strong>{{ item.position }}/{{ total }} · {{ o.title if o else 'Offer removed' }}</strong>
+    <span class="muted"> · {% if item.company_name %}{{ item.company_name }}{% elif item.agency_name %}through {{ item.agency_name }}{% else %}employer not named{% endif %}</span></summary>
+  <div class="packet-grid">
+    <div>
+      <small class="muted">1. Job ad and application form</small><br>
+      {% if o and o.url and o.url|safe_url %}<a role="button" class="outline" href="{{ o.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open the job ad ↗</a>{% else %}<span class="muted">no link</span>{% endif %}
+    </div>
+    <div>
+      <small class="muted">2. CV to attach</small><br>
+      {% if item.cv and item.cv.pdf_path %}<code class="path">{{ item.cv.pdf_path }}</code><br>
+      <button type="button" class="outline secondary copy-btn" data-copy="{{ item.cv.pdf_path }}">Copy file path</button>
+      {% if item.cv_exists %}<a href="/applications/{{ a.id }}/cv" target="_blank" rel="noopener">preview PDF ↗</a>{% else %}<span class="badge st-rejected">file missing</span>{% endif %}
+      <br><small class="muted">In the file picker you can paste this path (Ctrl+L on most systems).</small>
+      {% else %}<span class="muted">no CV chosen yet</span>{% endif %}
+    </div>
+  </div>
+  <small class="muted">3. Text to paste (every section is a separate field in the form)</small>
+  {{ cover_sections(item.sections) }}
+  {% if a.expected_salary_text %}<p class="small"><strong>Salary expectation, if asked:</strong> {{ a.expected_salary_text }}</p>{% endif %}
+  {% if a.notes %}<p class="small"><strong>Notes:</strong> {{ a.notes }}</p>{% endif %}
+  <small class="muted">4. After sending</small><br>
+  <button class="sent-btn" hx-post="/ui/applications/{{ a.id }}/sent" hx-confirm="Do you confirm that the application “{{ o.title if o else '' }}” was sent?">I have sent it ✓</button>
+  <small class="muted">marks it as sent today; a follow-up reminder appears automatically later</small>
+</details>
+{%- endmacro %}
+
+{% macro offer_row_cells(b) -%}
+<td>
+  <a href="/offers/{{ b.id }}"><strong>{{ b.title }}</strong></a>{% if b.url %} <small>{{ ext_link(b.url, '↗ job ad') }}</small>{% endif %}<br>
+  <small class="muted">{% if b.company_id %}<a href="/companies/{{ b.company_id }}">{{ b.company_name }}</a>{% else %}employer not named{% endif %}{% if b.agency_name %} · through <a href="/companies/{{ b.agency_id }}">{{ b.agency_name }}</a>{% endif %}</small>
+</td>
+<td>{{ b.category or '—' }}</td>
+<td>{{ label('remote_mode', b.remote_mode) }}</td>
+<td class="nowrap">{{ money_range(b.salary_monthly_min, b.salary_monthly_max, b.salary_monthly_currency) }}</td>
+<td>{{ grade_badge(b.latest_grade, b.latest_score, b.hard_blockers) }}</td>
+<td>{{ triage_badge(b.triage_status) }}</td>
+<td>{% if b.application_id %}<a href="/applications/{{ b.application_id }}">{{ status_badge(b.application_status) }}</a>{% else %}<span class="muted">—</span>{% endif %}</td>
+{%- endmacro %}

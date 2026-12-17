@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Recruiters{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Recruiters</h1>
+  <p class="muted">People running your hiring processes — work-related information only</p>
+</hgroup>
+{% if rows %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead><tr><th>Person</th><th>Company</th><th>Contact</th><th>Contacts</th><th>Interviews</th><th>Last contact</th></tr></thead>
+  <tbody>
+  {% for row in rows %}{% set r = row.recruiter %}
+    <tr>
+      <td><a href="/recruiters/{{ r.id }}"><strong>{{ r.name }}</strong></a>{% if r.role %}<br><small class="muted">{{ r.role }}</small>{% endif %}</td>
+      <td>{% if r.company_id %}<a href="/companies/{{ r.company_id }}">{{ row.company_name }}</a>{% else %}—{% endif %}</td>
+      <td class="small">{% if r.email %}{{ r.email }}<br>{% endif %}{% if r.linkedin_url %}{{ m.ext_link(r.linkedin_url, 'LinkedIn') }}{% endif %}</td>
+      <td>{{ row.events }}</td>
+      <td>{{ row.interviews }}</td>
+      <td class="nowrap">{{ row.last_contact|d }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+{{ m.empty("No recruiters yet. When a recruiter contacts you, tell Claude and they will appear here.") }}
+{% endif %}
+{% endblock %}

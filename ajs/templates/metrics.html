@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Progress{% endblock %}
+{% macro breakdown_table(title, rows) -%}
+<article>
+  <header><strong>{{ title }}</strong></header>
+  {% if rows %}
+  <div class="overflow-auto"><table class="striped">
+    <thead><tr><th></th><th>Sent</th><th>Replies</th><th>Reply rate</th></tr></thead>
+    <tbody>{% for r in rows %}<tr><td>{{ r.label }}</td><td>{{ r.sent }}</td><td>{{ r.responded }}</td><td>{{ r.response_rate|pct }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="muted small">No applications sent yet.</p>{% endif %}
+</article>
+{%- endmacro %}
+{% block content %}
+<hgroup>
+  <h1>Progress</h1>
+  <p class="muted">Counted from the history of your applications · {{ metrics.generated_at|dt }}</p>
+</hgroup>
+
+<div class="kpis">
+  <article class="kpi"><small>Sent</small><strong>{{ metrics.sent }}</strong></article>
+  <article class="kpi"><small>Replies</small><strong>{{ metrics.responded }}</strong><small>{{ metrics.response_rate|pct }}</small></article>
+  <article class="kpi"><small>Typical wait for a reply</small><strong>{{ metrics.median_days_to_first_response if metrics.median_days_to_first_response is not none else '—' }}</strong><small>days (median)</small></article>
+  <article class="kpi"><small>Interviews</small><strong>{{ metrics.interviews }}</strong></article>
+  <article class="kpi"><small>Job offers received</small><strong>{{ metrics.offers_received }}</strong></article>
+  <article class="kpi"><small>No reply</small><strong>{{ metrics.ghosted }}</strong><small>{{ metrics.ghosted_implicit }} of them quiet for {{ metrics.ghost_after_days }}+ days</small></article>
+</div>
+
+{% if metrics.sent %}
+<div class="grid">
+  <article>
+    <header><strong>How far applications got</strong> <small class="muted">number that reached at least this step</small></header>
+    {{ m.chart('funnel', charts.funnel) }}
+  </article>
+  <article>
+    <header><strong>Applications per week</strong> <small class="muted">last 12 weeks</small></header>
+    {{ m.chart('weekly', charts.weekly) }}
+  </article>
+</div>
+<article>
+  <header><strong>Reply rate by where the offer was found</strong></header>
+  {{ m.chart('sources', charts.sources) }}
+</article>
+{% else %}
+{{ m.empty("Charts appear after you send your first application.") }}
+{% endif %}
+
+<div class="grid">
+  {{ breakdown_table("By where the offer was found", metrics.breakdowns.source) }}
+  {{ breakdown_table("By how you applied", metrics.breakdowns.channel) }}
+</div>
+<div class="grid">
+  {{ breakdown_table("By CV version", metrics.breakdowns.cv_version) }}
+  {{ breakdown_table("By match grade", metrics.breakdowns.grade) }}
+</div>
+<div class="grid">
+  {{ breakdown_table("By category", metrics.breakdowns.category) }}
+  <article>
+    <header><strong>Applications by status</strong></header>
+    <div class="overflow-auto"><table class="striped">
+      <tbody>{% for status, count in metrics.by_status.items() %}<tr><td>{{ m.status_badge(status) }}</td><td>{{ count }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </article>
+</div>
+<div class="grid">
+  <article>
+    <header><strong>Offers by status</strong></header>
+    <div class="overflow-auto"><table class="striped">
+      <tbody>{% for status, count in metrics.offers_by_triage.items() %}<tr><td>{{ m.triage_badge(status) }}</td><td>{{ count }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="small muted">Companies: {{ metrics.companies_total }} · evaluated offers: {{ metrics.offers_evaluated }}</p>
+  </article>
+  <article>
+    <header><strong>Evaluated offers by match</strong></header>
+    <div class="overflow-auto"><table class="striped">
+      <tbody>{% for grade, count in metrics.evaluations_by_grade.items() %}<tr><td>{{ m.grade_badge(grade) }} {{ label('grade', grade) }}</td><td>{{ count }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </article>
+</div>
+{% endblock %}

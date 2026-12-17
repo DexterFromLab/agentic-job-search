@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Offers{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Offers</h1>
+  <p class="muted">{{ offers|length }} of {{ total }} {{ 'offer' if total == 1 else 'offers' }} · salary converted to a monthly amount{% if profile_currency %} in {{ profile_currency }}{% endif %} (before taxes)</p>
+</hgroup>
+
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ filters.q or '' }}" placeholder="Title, skills, description" aria-label="Search">
+  <select name="category" aria-label="Category">
+    <option value="">Any category</option>
+    {% for c in categories %}<option value="{{ c }}"{% if filters.category == c %} selected{% endif %}>{{ c }}</option>{% endfor %}
+  </select>
+  <select name="remote_mode" aria-label="Work mode">
+    <option value="">Any work mode</option>
+    {% for k, v in LABELS.remote_mode.items() %}<option value="{{ k }}"{% if filters.remote_mode == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="triage_status" aria-label="Offer status">
+    <option value="">Any status</option>
+    {% for k, v in LABELS.triage_status.items() %}<option value="{{ k }}"{% if filters.triage_status == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="source" aria-label="Source">
+    <option value="">Any source</option>
+    {% for k, v in LABELS.source.items() %}<option value="{{ k }}"{% if filters.source == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="tag" aria-label="Tag">
+    <option value="">Any tag</option>
+    {% for t in tags %}<option value="{{ t.name }}"{% if filters.tag == t.name %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+  </select>
+  <select name="sort" aria-label="Sort" onchange="this.form.submit()">
+    {% for k, v in sort_options.items() %}<option value="{{ k }}"{% if filters.sort == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+{% if offers %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead>
+    <tr><th>Offer</th><th>Category</th><th>Work mode</th>
+      <th class="nowrap"><a href="{{ sort_headers.salary.url }}" title="Sort by salary">Salary per month {{ sort_headers.salary.arrow }}</a></th>
+      <th>Match</th><th>Status</th><th>Application</th>
+      <th class="nowrap"><a href="{{ sort_headers.posted.url }}" title="Sort by publication date">Published {{ sort_headers.posted.arrow }}</a></th>
+      <th class="nowrap"><a href="{{ sort_headers.found.url }}" title="Sort by date added">Added {{ sort_headers.found.arrow }}</a></th></tr>
+  </thead>
+  <tbody>
+  {% for b in offers %}
+    <tr>{{ m.offer_row_cells(b) }}<td class="nowrap">{{ b.posted_at|d }}</td><td class="nowrap">{{ b.found_at|d }}{% if b.tags %}<br>{{ m.tag_list(b.tags) }}{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif filtered %}
+{{ m.empty("No offers match these filters. Clear some filters to see more.") }}
+{% else %}
+{{ m.empty("No offers yet. Ask Claude: 'find jobs for me'.") }}
+{% endif %}
+{% endblock %}

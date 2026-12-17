@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Applications{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Applications</h1>
+  <p class="muted">{{ total }} {{ 'application' if total == 1 else 'applications' }} · grouped by status</p>
+</hgroup>
+
+{% if queue %}
+<section class="send-queue">
+  <h2>Ready to send <span class="muted">{{ queue|length }}</span></h2>
+  <p class="muted small">One by one, oldest first. After you click “I have sent it” the page reloads and the next one moves to the top.</p>
+  {% for item in queue %}{{ m.send_packet(item, queue|length) }}{% endfor %}
+</section>
+{% endif %}
+
+{% if total %}
+<div class="pipeline">
+  {% for column in columns %}
+  <section class="column">
+    <h5>{{ m.status_badge(column.status) }} <span class="muted">{{ column.cards|length }}</span></h5>
+    {% for card in column.cards %}
+    <article class="card">
+      <a href="/applications/{{ card.app.id }}"><strong>{{ card.offer.title if card.offer else 'Offer removed' }}</strong></a><br>
+      <small class="muted">{{ card.company_name or 'employer not named' }}</small>
+      {% if card.app.applied_at %}<br><small>sent {{ card.app.applied_at|d }} ({{ days_since(card.app.applied_at) }} days ago)</small>{% endif %}
+      {% if card.facts.implicit_ghost %}<br><span class="badge st-ghosted">no reply</span>{% endif %}
+      {% if card.app.next_action %}<br><small><strong>→</strong> {{ card.app.next_action }}{% if card.app.next_action_at %} ({{ card.app.next_action_at|d }}){% endif %}</small>{% endif %}
+    </article>
+    {% else %}
+    <p class="muted small">—</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% else %}
+{{ m.empty("No applications yet. When you find an offer you like, ask Claude: 'prepare an application for this offer'.") }}
+{% endif %}
+
+<section>
+  <h2>History</h2>
+  {% if events %}
+  <ul class="timeline">
+    {% for row in events %}{{ m.event_item(row.event, row.offer, row.company_name, row.recruiter.name if row.recruiter else none) }}{% endfor %}
+  </ul>
+  {% else %}{{ m.empty("Nothing has happened yet. The history fills in as you apply and hear back.") }}{% endif %}
+</section>
+{% endblock %}

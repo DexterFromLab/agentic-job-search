@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Companies{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>Companies</h1>
+  <p class="muted">{{ rows|length }} {{ 'company' if rows|length == 1 else 'companies' }}</p>
+</hgroup>
+
+<form method="get" class="filters">
+  <input type="search" name="q" value="{{ filters.q or '' }}" placeholder="Name, industry, skills, city" aria-label="Search">
+  <select name="company_type" aria-label="Company type">
+    <option value="">Any type</option>
+    {% for k, v in LABELS.company_type.items() %}<option value="{{ k }}"{% if filters.company_type == k %} selected{% endif %}>{{ v }}</option>{% endfor %}
+  </select>
+  <select name="tag" aria-label="Tag">
+    <option value="">Any tag</option>
+    {% for t in tags %}<option value="{{ t.name }}"{% if filters.tag == t.name %} selected{% endif %}>{{ t.name }}</option>{% endfor %}
+  </select>
+  <button type="submit">Filter</button>
+</form>
+
+{% if rows %}
+<div class="overflow-auto">
+<table class="striped">
+  <thead>
+    <tr><th>Company</th><th>Type</th><th>Size</th><th>Industry</th><th>Headquarters</th><th>Offers</th><th>Signs</th><th>Research</th></tr>
+  </thead>
+  <tbody>
+  {% for r in rows %}{% set c = r.company %}
+    <tr>
+      <td><a href="/companies/{{ c.id }}"><strong>{{ c.name }}</strong></a>{% if c.group_name %}<br><small class="muted">part of {{ c.group_name }}</small>{% endif %}{% if c.tags %}<br>{{ m.tag_list(c.tags|map(attribute='name')|list) }}{% endif %}</td>
+      <td>{{ label('company_type', c.company_type) }}</td>
+      <td>{{ label('size_bucket', c.size_bucket) }}{% if c.employees_estimate %}<br><small class="muted">~{{ c.employees_estimate|num }} people</small>{% endif %}</td>
+      <td>{{ c.industry or '—' }}</td>
+      <td>{{ [c.hq_city, c.hq_country]|select|join(', ') or '—' }}</td>
+      <td>{{ r.offers }}{% if r.agency_offers %} <small class="muted">(+{{ r.agency_offers }} as intermediary)</small>{% endif %}</td>
+      <td class="nowrap"><span class="badge flag-count-green" title="Good signs">{{ r.green }}</span> <span class="badge flag-count-red" title="Warning signs">{{ r.red }}</span></td>
+      <td>{{ r.notes }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% elif filters.q or filters.company_type or filters.tag %}
+{{ m.empty("No companies match these filters.") }}
+{% else %}
+{{ m.empty("No companies yet. They appear with the offers Claude finds. Ask Claude: 'find jobs for me'.") }}
+{% endif %}
+{% endblock %}

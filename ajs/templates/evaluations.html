@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Matches{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>How well offers match you</h1>
+  <p class="muted">{{ total }} evaluated {{ 'offer' if total == 1 else 'offers' }} · the latest evaluation of each offer</p>
+</hgroup>
+
+<p class="badges">
+  <a href="/evaluations" class="badge{% if not grade %} tag{% endif %}">All ({{ total }})</a>
+  {% for g in GRADES %}<a href="/evaluations?grade={{ g }}" class="badge grade {{ grade_class(g) }}"{% if grade == g %} aria-current="page"{% endif %}>{{ g }} · {{ label('grade', g) }} ({{ counts[g] }})</a> {% endfor %}
+</p>
+
+{% if rows %}
+{% for row in rows %}{% set ev = row.evaluation %}{% set o = row.offer %}
+<article>
+  <header>
+    {{ m.grade_badge(ev.grade, ev.score, ev.hard_blockers) }}
+    <a href="/offers/{{ o.id }}"><strong>{{ o.title }}</strong></a>
+    <small class="muted"> · {{ row.company_name or 'employer not named' }} · {{ label('grade', ev.grade) }} · evaluated {{ ev.created_at|d }}</small>
+  </header>
+  {% if ev.hard_blockers %}
+  <ul class="flag-list">{% for b in ev.hard_blockers %}<li class="flag flag-red"><span>{{ b }}</span></li>{% endfor %}</ul>
+  {% endif %}
+  <div class="grid">
+    <div>{{ m.text_section("Why", ev.reasons) }}</div>
+    <div>{{ m.text_section("Strengths", ev.strengths) }}</div>
+    <div>{{ m.text_section("Gaps", ev.gaps) }}</div>
+  </div>
+  {% if ev.cv_track %}<small class="muted">Suggested CV: {{ ev.cv_track }}</small>{% endif %}
+</article>
+{% endfor %}
+{% elif grade %}
+{{ m.empty("No offers with this grade.") }}
+{% else %}
+{{ m.empty("No offers evaluated yet. Ask Claude: 'evaluate the new offers'.") }}
+{% endif %}
+{% endblock %}

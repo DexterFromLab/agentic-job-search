@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ c.name }}{% endblock %}
+{% block content %}
+<nav aria-label="breadcrumb"><ul><li><a href="/companies">Companies</a></li><li>{{ c.name }}</li></ul></nav>
+<hgroup>
+  <h1>{{ c.name }}</h1>
+  <p>
+    {% if c.company_type %}<span class="badge">{{ label('company_type', c.company_type) }}</span>{% endif %}
+    {% if c.industry %}<span class="badge">{{ c.industry }}</span>{% endif %}
+    {% if c.group_name %}<span class="badge">part of {{ c.group_name }}</span>{% endif %}
+    {{ m.tag_list(c.tags) }}
+  </p>
+</hgroup>
+
+<div class="grid">
+  <article>
+    <header><strong>Basics</strong></header>
+    <dl class="fields">
+      <dt>Website</dt><dd>{{ m.ext_link(c.website) }}</dd>
+      <dt>Careers page</dt><dd>{{ m.ext_link(c.careers_url) }}</dd>
+      <dt>LinkedIn</dt><dd>{{ m.ext_link(c.linkedin_url) }}</dd>
+      {% if c.group_name %}<dt>Group</dt><dd>{{ c.group_name }}</dd>{% endif %}
+      <dt>Headquarters</dt><dd>{{ [c.hq_city, c.hq_country]|select|join(', ') or '—' }}</dd>
+      <dt>Offices</dt><dd>{{ c.locations or '—' }}</dd>
+      <dt>Time zone</dt><dd>{{ c.timezone or '—' }}{% if data.timezone_diff_hours is not none %} <small class="muted">({{ data.timezone_diff_hours|tzdiff }})</small>{% endif %}</dd>
+      <dt>Size</dt><dd>{{ label('size_bucket', c.size_bucket) }}{% if c.employees_estimate %} · ~{{ c.employees_estimate|num }} people{% endif %}</dd>
+      <dt>Remote work</dt><dd>{{ c.remote_policy or '—' }}</dd>
+      {% if c.careers_checked_at %}<dt>Open jobs</dt><dd>{{ c.open_total if c.open_total is not none else '—' }}{% if c.open_fit is not none %} · {{ c.open_fit }} matching you{% endif %} <small class="muted">(checked {{ c.careers_checked_at|d }})</small></dd>{% endif %}
+      <dt>Updated</dt><dd>{{ c.updated_at|dt }}</dd>
+    </dl>
+  </article>
+  <article>
+    <header><strong>Signs about the company</strong></header>
+    {% with flags=data.flags, owner='company', owner_id=c.id %}{% include "partials/flags.html" %}{% endwith %}
+  </article>
+</div>
+
+{% if c.tech_stack or c.development_direction or c.financials or c.reputation_summary or c.notes %}
+<article>
+  <header><strong>What we know</strong></header>
+  {{ m.text_section("Skills and tools", c.tech_stack) }}
+  {{ m.text_section("Direction", c.development_direction) }}
+  {{ m.text_section("Finances and stability", c.financials) }}
+  {{ m.text_section("Reputation", c.reputation_summary) }}
+  {{ m.text_section("Notes", c.notes) }}
+</article>
+{% endif %}
+
+<section>
+  <h2>Offers from this company</h2>
+  {% if data.offers %}
+  <div class="overflow-auto"><table class="striped">
+    <thead><tr><th>Offer</th><th>Category</th><th>Work mode</th><th>Per month</th><th>Match</th><th>Status</th><th>Application</th><th>Found</th></tr></thead>
+    <tbody>{% for b in data.offers %}<tr>{{ m.offer_row_cells(b) }}<td class="nowrap">{{ b.found_at|d }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ m.empty("No offers from this company yet.") }}{% endif %}
+  {% if data.agency_offers %}
+  <h3>Offers where this company is the intermediary</h3>
+  <div class="overflow-auto"><table class="striped">
+    <thead><tr><th>Offer</th><th>Category</th><th>Work mode</th><th>Per month</th><th>Match</th><th>Status</th><th>Application</th><th>Found</th></tr></thead>
+    <tbody>{% for b in data.agency_offers %}<tr>{{ m.offer_row_cells(b) }}<td class="nowrap">{{ b.found_at|d }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% endif %}
+</section>
+
+<div class="grid">
+  <section>
+    <h2>Recruiters</h2>
+    {% if data.recruiters %}
+    <ul>{% for r in data.recruiters %}<li><a href="/recruiters/{{ r.id }}">{{ r.name }}</a>{% if r.role %} <small class="muted">— {{ r.role }}</small>{% endif %}</li>{% endfor %}</ul>
+    {% else %}{{ m.empty("No recruiters known for this company.") }}{% endif %}
+  </section>
+  <section>
+    <h2>Applications</h2>
+    {% if data.applications %}
+    <ul>{% for a in data.applications %}<li><a href="/applications/{{ a.id }}">{{ a.offer_title }}</a> {{ m.status_badge(a.status) }} <small class="muted">{{ a.applied_at|d }}</small></li>{% endfor %}</ul>
+    {% else %}{{ m.empty("You have not applied to this company yet.") }}{% endif %}
+  </section>
+</div>
+
+<section>
+  <h2>Research</h2>
+  {% if data.research_notes %}
+    {% for n in data.research_notes %}{% include "partials/research_note.html" %}{% endfor %}
+  {% else %}{{ m.empty("No research yet. Ask Claude: 'research this company'.") }}{% endif %}
+</section>
+{% endblock %}

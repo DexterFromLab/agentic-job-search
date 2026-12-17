@@ -1,0 +1,36 @@
+{% set target = "flags-" ~ owner ~ "-" ~ owner_id %}
+{% set base = "/ui/offers/" if owner == "offer" else "/ui/companies/" %}
+<section id="{{ target }}" class="flags">
+  <div class="flag-columns">
+    <div>
+      <h5>Good signs</h5>
+      <ul class="flag-list">
+        {% for f in flags if f.kind == 'green' %}
+        <li class="flag flag-green"><span>{{ f.text }}</span><button type="button" class="link-btn" title="Remove" aria-label="Remove this note" hx-delete="/ui/flags/{{ f.id }}?owner={{ owner }}" hx-target="#{{ target }}" hx-swap="outerHTML" hx-confirm="Remove this note?">×</button></li>
+        {% else %}
+        <li class="muted small">none</li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h5>Warning signs</h5>
+      <ul class="flag-list">
+        {% for f in flags if f.kind == 'red' %}
+        <li class="flag flag-red"><span>{{ f.text }}</span><button type="button" class="link-btn" title="Remove" aria-label="Remove this note" hx-delete="/ui/flags/{{ f.id }}?owner={{ owner }}" hx-target="#{{ target }}" hx-swap="outerHTML" hx-confirm="Remove this note?">×</button></li>
+        {% else %}
+        <li class="muted small">none</li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+  <form hx-post="{{ base }}{{ owner_id }}/flags" hx-target="#{{ target }}" hx-swap="outerHTML">
+    <fieldset role="group">
+      <select name="kind" aria-label="Kind">
+        <option value="green">Good sign</option>
+        <option value="red">Warning sign</option>
+      </select>
+      <input name="text" placeholder="For example: salary range published up front" aria-label="Text" required>
+      <button type="submit">Add</button>
+    </fieldset>
+  </form>
+</section>

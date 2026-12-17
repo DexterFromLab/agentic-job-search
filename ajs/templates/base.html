@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Job search{% endblock %} · Agentic Job Search</title>
+  <link rel="stylesheet" href="/static/vendor/pico.min.css">
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/vendor/htmx.min.js" defer></script>
+  <script src="/static/vendor/chart.umd.min.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="container site-header">
+    <nav>
+      <ul><li><a href="/" class="brand"><strong>Job search</strong></a></li></ul>
+      <ul class="tabs">
+        {% for key, name, href in nav %}
+        <li><a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ name }}{% if key == 'decisions' and pending_decisions %} <span class="badge warn" title="Waiting for your answer">{{ pending_decisions }}</span>{% endif %}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="container small muted">
+    Your data stays on this computer · times shown in {{ local_tz }}
+  </footer>
+</body>
+</html>
