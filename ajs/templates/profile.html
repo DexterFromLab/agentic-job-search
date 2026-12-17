@@ -15,11 +15,13 @@
 {% set c = p.candidate or {} %}{% set mk = p.market or {} %}{% set t = p.target or {} %}{% set comp = p.compensation or {} %}
 <hgroup>
   <h1>Your profile</h1>
-  <p class="muted">What Claude uses to search and evaluate offers. To change something, tell Claude (for example: "my minimum salary is ...").</p>
+  <p class="muted">What Claude uses to search and evaluate offers. To change something, tell Claude (for example: "my minimum salary is ..."). Your work history is on <a href="/cv">Your CV</a>.</p>
 </hgroup>
 
 {% if not exists %}
 <div class="banner warn-banner"><strong>Your profile is not set up yet.</strong> Ask Claude: <em>"help me set up my job search"</em>.</div>
+{% elif setup_unfinished %}
+<div class="banner warn-banner"><strong>Your setup is not finished.</strong> Tell Claude <em>“let's continue the setup”</em>.</div>
 {% endif %}
 {% if errors %}
 <div class="banner warn-banner">
@@ -88,12 +90,13 @@
     <p class="small muted">Monthly amounts: hour × 168, day × 21, year ÷ 12. Taxes are not included.</p>
   </article>
   <article>
-    <header><strong>Rules Claude follows</strong></header>
+    <header><strong>Your settings</strong> <small class="muted">what Claude does and does not do for you</small></header>
     <dl class="fields">
-      {% for key, v in (p.policies or {}).items() %}
-      <dt>{{ key|replace('_', ' ')|capitalize }}</dt><dd>{{ value(v) }}</dd>
+      {% for row in settings_rows %}
+      <dt>{{ row.label }}</dt><dd>{{ row.value }}{% if row.link %} <a href="{{ row.link }}" class="small">change</a>{% endif %}</dd>
       {% endfor %}
     </dl>
+    <p class="small muted">To change the other settings, tell Claude (for example: “remind me after 7 days”).{% if settings_link %} Only you can let Claude do more: <a href="/settings/autonomy">Settings</a>.{% endif %}</p>
   </article>
 </div>
 
@@ -107,7 +110,7 @@
   <article>
     <header><strong>Connections</strong></header>
     <dl class="fields">
-      {% for key, v in (p.integrations or {}).items() %}<dt>{{ key|replace('_', ' ')|capitalize }}</dt><dd>{{ value(v) }}</dd>{% endfor %}
+      {% for row in connection_rows %}<dt>{{ row.label }}</dt><dd>{{ row.value }}</dd>{% endfor %}
       <dt>Set-up finished</dt><dd>{{ value((p.onboarding or {}).completed) }}</dd>
     </dl>
   </article>

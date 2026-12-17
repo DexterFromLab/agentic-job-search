@@ -18,13 +18,11 @@ from ``/approvals/`` by the PreToolUse guard. Threat model: docs/approval-gate.m
 
 from __future__ import annotations
 
-import re
 import secrets
 import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -33,7 +31,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Resp
 from sqlmodel import Session, col, select
 
 from ..api.deps import SessionDep
-from ..labels import label
+from ..labels import AUTONOMY_TEXT, label
 from ..models import Application, ApplicationPackage, Approval, Company, CvVersion, Decision, Offer, Submission
 from ..services import approvals as approval_service
 from ..services import packages as package_service
@@ -43,6 +41,7 @@ from ..services.errors import ServiceError
 from ..services.profile import AUTONOMY_LEVELS, load_profile, policies, set_autonomy
 from ..timeutil import now_utc
 from .routes import render
+from .sending import letter_text, send_kit, warning_items
 
 router = APIRouter(include_in_schema=False)
 
@@ -58,23 +57,7 @@ SOURCE_LABELS = {
     "agent_draft": "Drafted by the assistant, confirmed by you",
 }
 
-AUTONOMY_TEXT = {
-    "prepare_only": (
-        "I send every application myself",
-        "The assistant prepares the CV, the letter and the answers. You open the form, attach the files and send it.",
-    ),
-    "fill_forms": (
-        "The assistant may fill in forms, I send them",
-        "The assistant may also open the application form in a browser window on this computer and fill it in. "
-        "It never clicks the final send button: you check every field and send it yourself.",
-    ),
-    "submit_with_approval": (
-        "The assistant may send applications I approved",
-        "The assistant may also send an application for you, but only one you approved on the Approvals page, "
-        "exactly as approved, once. Any change to the CV, letter, answers or link needs a new approval. "
-        "It stops and asks you at a captcha, a login, a question it cannot answer or a new consent.",
-    ),
-}
+# AUTONOMY_TEXT (the plain wording of each autonomy level) lives in ajs/labels.py.
 
 
 # --------------------------------------------------------------------------- one-time nonces
@@ -180,31 +163,6 @@ def _code_matches(expected: str, typed: str) -> bool:
 # --------------------------------------------------------------------------- page data
 
 
-def _markdown_to_plain(text: str) -> str:
-    """Show a Markdown letter the way the employer reads it: no backslash line breaks or ** markers."""
-    text = re.sub(r"\\\n", "\n", text)  # hard line break "\<newline>"
-    text = re.sub(r" {2,}\n", "\n", text)  # hard line break "two spaces<newline>"
-    text = re.sub(r"\*\*(.+?)\*\*|__(.+?)__", lambda m: m.group(1) or m.group(2), text)
-    return text
-
-
-def _letter_text(path: Path | None) -> str | None:
-    if path is None or not path.is_file():
-        return None
-    try:
-        if path.suffix.lower() == ".pdf":
-            from ..cv.importer import extract_text
-
-            text = extract_text(path).text
-        else:
-            text = path.read_text(encoding="utf-8", errors="replace")
-            if path.suffix.lower() == ".md":
-                text = _markdown_to_plain(text)
-    except Exception:  # noqa: BLE001 - shown as "could not read" on the page
-        return "(the letter could not be read as text; open the file)"
-    return text[:20000]
-
-
 def _package_view(session: Session, paths: Any, package: ApplicationPackage, profile: dict[str, Any]) -> dict[str, Any]:
     app = session.get(Application, package.application_id)
     offer = session.get(Offer, app.offer_id) if app else None
@@ -216,7 +174,7 @@ def _package_view(session: Session, paths: Any, package: ApplicationPackage, pro
     questions = [a for a in answers if a["kind"] != "consent"]
     consents = [a for a in answers if a["kind"] == "consent"]
     try:
-        letter = _letter_text(package_service.package_file(paths, package, "letter")) if package.letter_sha256 else None
+        letter = letter_text(package_service.package_file(paths, package, "letter")) if package.letter_sha256 else None
     except ServiceError:
         letter = None
     approvals = approval_service.approvals_of(session, package.id)  # type: ignore[arg-type]
@@ -228,6 +186,8 @@ def _package_view(session: Session, paths: Any, package: ApplicationPackage, pro
     if cv is not None and cv.audit_status == "flagged" and not any("claim audit" in w for w in warnings):
         warnings.append("the CV claim audit found problems that you have not accepted yet")
     autonomy = policies(profile).get("autonomy")
+    usable = [a for a in approvals if approval_service.approval_problem(a, package, verification.recomputed_hash) is None]
+    user_approved = any(a.scope == "user_submits" for a in usable)
     return {
         "package": package,
         "number": meta.get("number"),
@@ -245,10 +205,14 @@ def _package_view(session: Session, paths: Any, package: ApplicationPackage, pro
         "verification": verification,
         "short_hash": package_service.short_hash(package.package_hash),
         "warnings": warnings,
+        "warning_items": warning_items(session, paths, package, cv, warnings),
         "approvals": [
             {"a": a, "problem": approval_service.approval_problem(a, package, verification.recomputed_hash)} for a in approvals
         ],
-        "usable": [a for a in approvals if approval_service.approval_problem(a, package, verification.recomputed_hash) is None],
+        "usable": usable,
+        "user_approved": user_approved,
+        "automation_approved": any(a.scope == "automation_submits" for a in usable),
+        "kit": send_kit(paths, package) if user_approved and verification.ok else None,
         "submissions": subs,
         "blocked": problems_send,
         "autonomy": autonomy,
@@ -343,7 +307,7 @@ def approval_page(request: Request, package_id: int, session: SessionDep, done: 
     return _detail(request, session, package, message=message)
 
 
-def _package_file_response(request: Request, session: Session, package_id: int, role: str) -> FileResponse:
+def _package_file_response(request: Request, session: Session, package_id: int, role: str, *, download: bool = False) -> FileResponse:
     package = _get_package(session, package_id)
     try:
         path = package_service.package_file(_paths(request), package, role)
@@ -352,15 +316,17 @@ def _package_file_response(request: Request, session: Session, package_id: int, 
     if path is None or not path.is_file():
         raise HTTPException(404, f"The package has no {role} file")
     media = "application/pdf" if path.suffix.lower() == ".pdf" else "text/plain; charset=utf-8"
-    response = FileResponse(path, media_type=media, filename=path.name, content_disposition_type="inline")
+    # "download": saved under the package's file name (e.g. Alex_Example_CV.pdf), ready to attach.
+    response = FileResponse(path, media_type=media, filename=path.name,
+                            content_disposition_type="attachment" if download else "inline")
     response.headers["Cache-Control"] = "no-store"
     response.headers["X-Content-Type-Options"] = "nosniff"
     return response
 
 
 @router.get("/approvals/{package_id}/cv")
-def approval_cv(request: Request, package_id: int, session: SessionDep) -> FileResponse:
-    return _package_file_response(request, session, package_id, "cv")
+def approval_cv(request: Request, package_id: int, session: SessionDep, download: int = 0) -> FileResponse:
+    return _package_file_response(request, session, package_id, "cv", download=bool(download))
 
 
 @router.get("/approvals/{package_id}/letter")
@@ -451,7 +417,7 @@ def _autonomy_page(request: Request, session: Session, *, error: str | None = No
     current = policies(profile).get("autonomy") or "prepare_only"
     token, code = nonce_store(request.app).issue("autonomy", "autonomy", current)
     response = render(
-        request, session, "settings/autonomy.html", "approvals", status_code=status, profile=profile,
+        request, session, "settings/autonomy.html", "settings", status_code=status, profile=profile,
         current=current, levels=AUTONOMY_LEVELS, texts=AUTONOMY_TEXT, nonce=token, code=code, error=error,
         message=message, ttl_minutes=NONCE_TTL_SECONDS // 60,
     )

@@ -26,7 +26,7 @@
     <dl class="fields">
       <dt>Sent</dt><dd>{{ a.applied_at|dt }}</dd>
       <dt>How</dt><dd>{{ label('channel', a.channel) }}</dd>
-      <dt>CV</dt><dd>{% if data.cv_version %}{{ data.cv_version.label }}{% if data.cv_version.pdf_path %} <small class="muted">{{ data.cv_version.pdf_path }}</small>{% endif %}{% else %}—{% endif %}</dd>
+      <dt>CV</dt><dd>{% if data.cv_version %}{{ data.cv_version.label }} <small><a href="/cv">your CV versions</a></small>{% else %}—{% endif %}</dd>
       <dt>Salary expectation</dt><dd>{{ a.expected_salary_text or '—' }}</dd>
       <dt>E-mail thread</dt><dd>{{ a.mail_thread_id or '—' }}</dd>
       <dt>Next step</dt><dd>{{ a.next_action or '—' }}{% if a.next_action_at %} <small class="muted">({{ a.next_action_at|dt }})</small>{% endif %}</dd>
@@ -63,10 +63,11 @@
 
 <section>
   <h2>Status and history</h2>
+  {% if a.status == 'draft' %}<p class="small muted">To record that it was sent, use “I have sent it” on the <a href="/applications">Applications</a> page, or tell Claude.</p>{% endif %}
   <form hx-post="/ui/applications/{{ a.id }}/status" hx-swap="none">
     <fieldset role="group">
       <select name="to_status" aria-label="New status">
-        {% for k, v in LABELS.status.items() %}<option value="{{ k }}"{% if k == a.status %} selected{% endif %}>{{ v }}</option>{% endfor %}
+        {% for k, v in LABELS.status.items() if not (a.status == 'draft' and k == 'applied') %}<option value="{{ k }}"{% if k == a.status %} selected{% endif %}>{{ v }}</option>{% endfor %}
       </select>
       <input name="summary" placeholder="Comment (optional)" aria-label="Comment">
       <button type="submit">Change status</button>

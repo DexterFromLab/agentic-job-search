@@ -9,7 +9,7 @@
     <tr>
       <td><a href="/applications/{{ f.application_id }}"><strong>{{ f.title or 'Application #' ~ f.application_id }}</strong></a><br><small class="muted">{{ f.company or 'employer not named' }}</small></td>
       <td>{{ m.status_badge(f.status) }}</td>
-      <td class="nowrap">{{ f.last_activity_at|d }}<br><small class="muted">{{ f.days_quiet }} days ago</small></td>
+      <td class="nowrap">{{ f.last_activity_at|d }}<br><small class="muted">{{ plural(f.days_quiet, 'day') }} ago</small></td>
       <td class="nowrap">{{ f.due_at|d }}</td>
       <td>{% if f.likely_ghosted %}<span class="badge st-ghosted">probably no reply coming</span>{% endif %}</td>
     </tr>

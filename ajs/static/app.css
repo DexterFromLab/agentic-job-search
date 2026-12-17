@@ -212,3 +212,24 @@ code.path { word-break: break-all; }
 .recommended { outline: 2px solid var(--pico-primary-border); }
 .rule-history li { margin-bottom: .5rem; }
 .kpi a { text-decoration: none; }
+
+/* Navigation: "More" dropdown */
+.site-header details.nav-more { margin: 0; }
+.site-header details.nav-more summary[aria-current="page"] { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .45em; }
+.site-header details.nav-more summary + ul { min-width: 12rem; left: auto; right: 0; }
+
+/* Sending: steps, queue lists */
+.send-steps { padding-left: 1.3rem; margin: .6rem 0 .3rem; }
+.send-steps > li { margin-bottom: .9rem; }
+.send-steps a[role="button"] { margin: .3rem .4rem .2rem 0; padding: .3rem .8rem; }
+.queue-list { padding-left: 0; }
+.queue-list > li { list-style: none; padding: .55rem 0; border-bottom: 1px solid var(--pico-muted-border-color); }
+.queue-list details { margin: .3rem 0 0; }
+.small-btn { padding: .2rem .7rem; font-size: .85rem; margin-left: .4rem; }
+
+/* Your CV */
+.badge.fact-ok { --c: #16a34a; }
+.cv-fact { margin-bottom: .8rem; padding: .7rem 1rem; }
+.cv-fact header { margin-bottom: .3rem; }
+.cv-bullets { margin-bottom: .3rem; }
+.cv-bullets li { margin-bottom: .3rem; }

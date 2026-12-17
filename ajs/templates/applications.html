@@ -7,11 +7,62 @@
   <p class="muted">{{ total }} {{ 'application' if total == 1 else 'applications' }} · grouped by status</p>
 </hgroup>
 
-{% if queue %}
+{% if queue.ready %}
 <section class="send-queue">
-  <h2>Ready to send <span class="muted">{{ queue|length }}</span></h2>
-  <p class="muted small">One by one, oldest first. After you click “I have sent it” the page reloads and the next one moves to the top.</p>
-  {% for item in queue %}{{ m.send_packet(item, queue|length) }}{% endfor %}
+  <h2>Ready to send <span class="muted">{{ queue.ready|length }}</span></h2>
+  <p class="muted small">You approved these. Send them yourself on the employer's site, one by one, oldest first. After you click “I have sent it” the page reloads and the next one moves to the top.</p>
+  {% for item in queue.ready %}{{ m.send_packet(item, queue.ready|length) }}{% endfor %}
+</section>
+{% endif %}
+
+{% if queue.waiting %}
+<section>
+  <h2>Waiting for your approval <span class="muted">{{ queue.waiting|length }}</span></h2>
+  <p class="muted small">Claude prepared these. Nothing is sent before you approve the exact CV, letter and answers.</p>
+  <ul class="queue-list">
+    {% for item in queue.waiting %}
+    <li><strong>{{ item.offer.title if item.offer else 'Offer removed' }}</strong> <span class="muted">· {{ m.employer(item) }}</span>
+      <a href="/approvals/{{ item.package.id }}" role="button" class="outline small-btn">Review and approve →</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if queue.other %}
+<section>
+  <h2>Other drafts <span class="muted">{{ queue.other|length }}</span></h2>
+  <ul class="queue-list">
+    {% for item in queue.other %}
+    <li><strong>{{ item.offer.title if item.offer else 'Offer removed' }}</strong> <span class="muted">· {{ m.employer(item) }}</span><br>
+      {% if item.state == 'automation' %}<small>You approved it for Claude to send. Claude sends it the next time you ask it to continue; you will see the result here.</small>
+      {% elif item.state == 'automation_not_allowed' %}<small>You approved it for Claude to send, but your settings no longer allow that. <a href="/approvals/{{ item.package.id }}">Approve it again</a> and choose “I send it myself”.</small>
+      {% elif item.state == 'changed' %}<small>The files changed after Claude prepared them, so it cannot be sent. Ask Claude to prepare it again; then you approve the new version.</small>
+      {% else %}<small>Not sent again for now: {{ item.problems|join('; ') }}. Check your e-mail and tell Claude what you find.</small>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if queue.preparing %}
+<section>
+  <h2>Being prepared by Claude <span class="muted">{{ queue.preparing|length }}</span></h2>
+  <p class="muted small">Claude has not prepared the CV, letter and answers for these yet. Ask Claude: “prepare the application for this offer”. They appear under “Waiting for your approval” when ready.</p>
+  <ul class="queue-list">
+    {% for item in queue.preparing %}
+    <li><a href="/applications/{{ item.app.id }}"><strong>{{ item.offer.title if item.offer else 'Offer removed' }}</strong></a> <span class="muted">· {{ m.employer(item) }}</span>
+      <details class="small">
+        <summary>Already sent it on your own, without Claude?</summary>
+        <form hx-post="/ui/applications/{{ item.app.id }}/sent" hx-swap="none">
+          <fieldset role="group">
+            <input name="reported" required maxlength="500" placeholder="How and when you sent it" aria-label="How and when you sent it">
+            <button type="submit" class="outline">Record as sent</button>
+          </fieldset>
+        </form>
+      </details>
+    </li>
+    {% endfor %}
+  </ul>
 </section>
 {% endif %}
 
@@ -24,7 +75,7 @@
     <article class="card">
       <a href="/applications/{{ card.app.id }}"><strong>{{ card.offer.title if card.offer else 'Offer removed' }}</strong></a><br>
       <small class="muted">{{ card.company_name or 'employer not named' }}</small>
-      {% if card.app.applied_at %}<br><small>sent {{ card.app.applied_at|d }} ({{ days_since(card.app.applied_at) }} days ago)</small>{% endif %}
+      {% if card.app.applied_at %}<br><small>sent {{ card.app.applied_at|d }} ({{ plural(days_since(card.app.applied_at), 'day') }} ago)</small>{% endif %}
       {% if card.facts.implicit_ghost %}<br><span class="badge st-ghosted">no reply</span>{% endif %}
       {% if card.app.next_action %}<br><small><strong>→</strong> {{ card.app.next_action }}{% if card.app.next_action_at %} ({{ card.app.next_action_at|d }}){% endif %}</small>{% endif %}
     </article>

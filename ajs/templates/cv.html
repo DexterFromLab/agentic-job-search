@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Your CV{% endblock %}
+{% macro mark(confirmed) -%}
+{%- if confirmed -%}<span class="badge fact-ok" title="You confirmed this">✓ confirmed</span>
+{%- else -%}<span class="badge warn" title="Claude does not use this until you confirm it">not confirmed yet</span>{%- endif -%}
+{%- endmacro %}
+{% block content %}
+<hgroup>
+  <h1>Your CV</h1>
+  <p class="muted">The facts about your work that Claude may use. Only confirmed facts go into CVs, letters and answers. To correct or confirm something, tell Claude (for example: “the second point at my last job is wrong”).</p>
+</hgroup>
+
+{% if not master.exists %}
+{{ m.empty("No CV facts yet. Ask Claude: 'help me set up my job search', and give it your old CV if you have one.") }}
+{% elif master.error %}
+<div class="banner warn-banner"><strong>Your CV facts could not be read.</strong> Ask Claude to check them. <small class="muted">{{ master.error }}</small></div>
+{% else %}
+<p>{% if master.name %}<strong>{{ master.name }}</strong>{% endif %}{% if master.headline %} · {{ master.headline }}{% endif %}</p>
+<p class="small">{{ plural(master.confirmed, 'fact') }} confirmed{% if master.unconfirmed %}, <strong>{{ plural(master.unconfirmed, 'fact') }} not confirmed yet</strong>. Claude does not use {{ 'it' if master.unconfirmed == 1 else 'them' }} until you confirm{% endif %}.</p>
+
+{% for section in master.sections %}
+<section>
+  <h2>{{ section.title }}</h2>
+  {% if section.kind in ('experience', 'project') %}
+  {% for item in section['items'] %}
+  <article class="cv-fact">
+    <header><strong>{{ item.text }}</strong>{% if item.dates %} <small class="muted">· {{ item.dates }}</small>{% endif %} {{ mark(item.confirmed) }}</header>
+    {% if item.children %}
+    <ul class="cv-bullets">
+      {% for b in item.children %}<li>{{ b.text }} {{ mark(b.confirmed) }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  </article>
+  {% endfor %}
+  {% elif section.kind in ('skill', 'language', 'link') %}
+  <p class="tags">
+    {% for item in section['items'] %}{% if section.kind == 'link' %}<span class="badge tag">{{ item.text }}</span>{% elif item.confirmed %}<span class="badge fact-ok" title="You confirmed this">{{ item.text }} ✓</span>{% else %}<span class="badge warn" title="Claude does not use this until you confirm it">{{ item.text }} · not confirmed yet</span>{% endif %} {% endfor %}
+  </p>
+  {% else %}
+  <ul class="cv-bullets">
+    {% for item in section['items'] %}<li>{{ item.text }}{% if item.dates %} <small class="muted">· {{ item.dates }}</small>{% endif %} {{ mark(item.confirmed) }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+</section>
+{% endfor %}
+
+<section>
+  <h2>Never mention</h2>
+  {% if master.do_not_mention %}
+  <p class="small muted">These topics appear in no CV, letter or answer.</p>
+  <ul class="flag-list">{% for a in master.do_not_mention %}<li class="flag flag-red"><span>{{ a.phrase }}{% if a.reason %} <small class="muted">— {{ a.reason }}</small>{% endif %}</span></li>{% endfor %}</ul>
+  {% else %}<p class="small muted">Nothing on this list. Tell Claude if there is a topic it should never mention.</p>{% endif %}
+</section>
+{% endif %}
+
+<section>
+  <h2>CV versions</h2>
+  <p class="small muted">A version is your CV tailored to one offer, built only from confirmed facts. To get a PDF without LaTeX: open the version in the browser, choose Print, then “Save as PDF”, and tell Claude where you saved the file.</p>
+  {% if versions %}
+  <div class="overflow-auto"><table class="striped">
+    <thead><tr><th>Version</th><th>For the offer</th><th>Made</th><th>Checked against your facts</th><th>Open</th></tr></thead>
+    <tbody>
+    {% for row in versions %}
+      <tr>
+        <td>{{ row.v.label }}{% if row.v.locked_at %}<br><small class="muted">sent, kept unchanged</small>{% endif %}</td>
+        <td>{% if row.offer %}<a href="/offers/{{ row.offer.id }}">{{ row.offer.title }}</a>{% if row.company_name %}<br><small class="muted">{{ row.company_name }}</small>{% endif %}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="nowrap">{{ row.v.created_at|d }}</td>
+        <td>{{ label('audit_status', row.v.audit_status) }}</td>
+        <td class="nowrap">
+          {% if row.html %}<a href="/cv/versions/{{ row.v.id }}/html" target="_blank" rel="noopener">in the browser ↗</a>{% endif %}
+          {% if row.html and row.pdf %}<br>{% endif %}
+          {% if row.pdf %}<a href="/cv/versions/{{ row.v.id }}/pdf" target="_blank" rel="noopener">PDF ↗</a>{% endif %}
+          {% if not row.html and not row.pdf %}<span class="muted">no file yet</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  {{ m.empty("No CV versions yet. Claude makes one for each offer you decide to apply to.") }}
+  {% endif %}
+</section>
+{% endblock %}

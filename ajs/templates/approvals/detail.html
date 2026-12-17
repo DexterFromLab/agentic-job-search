@@ -7,17 +7,21 @@
   .approval-box { border: 2px solid var(--pico-primary); }
   .warn-box { border-left: 4px solid #ef4444; padding-left: .75rem; }
   .answers td { vertical-align: top; }
+  .next-box { border: 2px solid #16a34a; }
+  .claim-quote { margin: .3rem 0 .1rem; font-style: italic; }
 </style>
 <p><a href="/approvals">&larr; All approvals</a></p>
 <hgroup>
   <h1>{{ v.offer.title if v.offer else 'Application ' ~ v.app.id }}{% if v.company %} · {{ v.company.name }}{% endif %}</h1>
-  <p class="muted">Package #{{ v.number }} · prepared {{ v.package.created_at|dt }} · fingerprint <code>{{ v.short_hash }}</code></p>
+  <p class="muted">Application package #{{ v.number }} · prepared {{ v.package.created_at|dt }}</p>
 </hgroup>
 
 {% if message %}<article class="small"><strong>{{ message }}</strong></article>{% endif %}
 {% if error %}<article class="warn-box" role="alert"><strong>{{ error }}</strong></article>{% endif %}
 
-{% if v.package.superseded_at %}
+{% if v.app and v.app.status != 'draft' %}
+<article><strong>Recorded as {{ label('status', v.app.status)|lower }}{% if v.app.applied_at %} on {{ v.app.applied_at|d }}{% endif %}.</strong> Nothing more to do on this page.</article>
+{% elif v.package.superseded_at %}
 <article class="warn-box"><strong>A newer package replaced this one.</strong> Approve the newer one instead.</article>
 {% elif not v.verification.ok %}
 <article class="warn-box"><strong>The files changed after this package was prepared.</strong> It cannot be approved: {{ v.verification.problems|join('; ') }}. The assistant must prepare it again.</article>
@@ -25,10 +29,44 @@
 <article class="warn-box"><strong>This application cannot be sent:</strong> {{ v.blocked|join('; ') }}</article>
 {% endif %}
 
-{% if v.warnings %}
+{% if v.user_approved and v.kit and not v.blocked %}
+<article class="next-box">
+  <header><strong>What happens next: you send it yourself</strong></header>
+  {{ m.send_steps(v.kit, v.app.id, v.offer.title if v.offer else '') }}
+</article>
+{% elif v.automation_approved and not v.blocked %}
+<article class="next-box">
+  <header><strong>What happens next</strong></header>
+  {% if v.automation_allowed %}
+  <p>Claude will send it the next time you ask it to continue; you will see the result here.</p>
+  {% else %}
+  <p>You approved it for Claude to send, but your settings no longer allow that. Approve it again below and choose “I send it myself”, or <a href="/settings/autonomy">change the setting</a>.</p>
+  {% endif %}
+</article>
+{% endif %}
+
+{% if v.warning_items and not (v.app and v.app.status != 'draft') %}
 <section class="warn-box">
   <h2>Please look at this first</h2>
-  <ul>{% for w in v.warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  <ul>
+    {% for w in v.warning_items %}
+    <li>{{ w.text }}
+      {% if w.details %}
+      <ul>
+        {% for d in w.details %}
+        <li>{% if d.quote %}<p class="claim-quote">“{{ d.quote }}”</p>{% endif %}
+          <span>{{ d.reasons|join(' ') }}</span></li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if v.warning_items|selectattr('claims')|list %}
+  <p><strong>Tell Claude “remove it” or “it is true”; it will prepare a new version for you to approve.</strong></p>
+  {% else %}
+  <p class="small">If something here needs to change, tell Claude; it will prepare a new version for you to approve.</p>
+  {% endif %}
 </section>
 {% endif %}
 
@@ -41,13 +79,13 @@
 <section>
   <h2>CV</h2>
   <p><a href="/approvals/{{ v.package.id }}/cv" target="_blank" rel="noopener">Open the CV that will be sent ({{ v.cv_file }})</a>
-    {% if v.cv %}<small class="muted"> · version “{{ v.cv.label }}”{% if v.cv.page_count %} · {{ v.cv.page_count }} page(s){% endif %} · check: {{ label('audit_status', v.cv.audit_status) }}</small>{% endif %}</p>
+    {% if v.cv %}<small class="muted"> · version “{{ v.cv.label }}”{% if v.cv.page_count %} · {{ plural(v.cv.page_count, 'page') }}{% endif %} · checked against <a href="/cv">your CV facts</a>: {{ label('audit_status', v.cv.audit_status)|lower }}</small>{% endif %}</p>
 </section>
 
 <section>
   <h2>Letter</h2>
   {% if v.letter is not none %}
-  <p class="small"><a href="/approvals/{{ v.package.id }}/letter" target="_blank" rel="noopener">Open the letter file ({{ v.letter_file }})</a></p>
+  <p class="small"><a href="/approvals/{{ v.package.id }}/letter" target="_blank" rel="noopener">Letter (as text)</a></p>
   <div class="prose">{{ v.letter }}</div>
   {% else %}{{ m.empty("No letter in this package.") }}{% endif %}
 </section>
@@ -102,6 +140,7 @@
 {% endif %}
 
 {% if can_approve %}
+{% if v.usable %}<details><summary>Approve it again (for example, to change who sends it)</summary>{% endif %}
 <article class="approval-box">
   <header><strong>Approve sending this exact package</strong></header>
   <form method="post" action="/approvals/{{ v.package.id }}/approve">
@@ -119,12 +158,19 @@
     <p>Confirmation code: <span class="approval-code">{{ approve_code }}</span></p>
     <fieldset role="group">
       <input name="code" autocomplete="off" maxlength="8" placeholder="Type the code" aria-label="Type the confirmation code shown above">
-      <button type="submit">Approve</button>
+      <button type="submit">{{ 'Approve anyway' if v.warnings else 'Approve' }}</button>
     </fieldset>
+    {% if v.warnings %}<p class="small">There are open points above. You may still approve: they are your decision.</p>{% endif %}
     <p class="small muted">This page is valid for {{ ttl_minutes }} minutes. If the CV, letter, answers or link change, this approval stops being valid.</p>
   </form>
 </article>
+{% if v.usable %}</details>{% endif %}
 {% endif %}
+
+<details class="small muted">
+  <summary>Check code</summary>
+  <p>Check code: <code>{{ v.short_hash }}</code> (it changes if any file of the package changes). It ties your approval to exactly these files.</p>
+</details>
 
 {% if v.submissions %}
 <section>

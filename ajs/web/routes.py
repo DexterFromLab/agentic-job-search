@@ -2,13 +2,16 @@
 
 Mostly read-only views of the recruitment state. The few writes (flags, history
 notes, status changes, "I have sent it", answers to decisions) go through the
-services with ``actor="dashboard"`` and require the ``HX-Request`` header, so a
-foreign web page cannot submit these forms. There is deliberately no approval route
-here: approvals live in ``ajs/web/approvals.py`` (optional module).
+services and require the ``HX-Request`` header, so a foreign web page cannot submit
+these forms. There is deliberately no approval route here: approvals live in
+``ajs/web/approvals.py`` (optional module). "I have sent it" goes through
+``ajs.services.approvals.mark_sent``: it uses the user's approval of the sealed
+package (or records the user's own report when there is no package at all).
 """
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from datetime import date, datetime
 from pathlib import Path
@@ -18,13 +21,22 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from markdown_it import MarkdownIt
-from markupsafe import Markup
+from markupsafe import Markup, escape
 from sqlalchemy import func, or_
 from sqlmodel import Session, col, select
 
 from ..api.deps import SessionDep
 from ..config import APP_DIR, DataPaths
-from ..labels import LABELS, label
+from ..labels import (
+    CV_SECTIONS,
+    INTEGRATION_LABELS,
+    LABELS,
+    POLICY_LABELS,
+    integration_text,
+    label,
+    plural,
+    policy_text,
+)
 from ..models import (
     Application,
     ApplicationEvent,
@@ -42,7 +54,9 @@ from ..models import (
     Tag,
 )
 from ..services import applications as app_service
+from ..services import approvals as approval_service
 from ..services import decisions as decision_service
+from ..services import packages as package_service
 from ..services import records
 from ..services.aggregates import (
     application_full,
@@ -62,26 +76,32 @@ from ..services.session_notes import latest_note
 from ..services.upcoming import upcoming
 from ..timeutil import local_tz_name, now_local, to_local
 from .offer_sort import DEFAULT_SORT, SORT_OPTIONS, header_links, normalize_sort, sort_briefs
+from .sending import draft_state
 
 router = APIRouter(include_in_schema=False)
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 _markdown = MarkdownIt("commonmark", {"html": False}).enable("table").enable("strikethrough")
 
+# The pages a new user needs come first; the rest sit under "More".
 NAV: list[tuple[str, str, str]] = [
     ("dashboard", "Home", "/"),
+    ("decisions", "Your decisions", "/decisions"),
+    ("applications", "Applications", "/applications"),
     ("offers", "Offers", "/offers"),
     ("evaluations", "Matches", "/evaluations"),
-    ("applications", "Applications", "/applications"),
-    ("decisions", "Your decisions", "/decisions"),
+    ("cv", "Your CV", "/cv"),
+    ("profile", "Profile", "/profile"),
+]
+MORE_NAV: list[tuple[str, str, str]] = [
     ("followups", "Follow-ups", "/followups"),
+    ("metrics", "Progress", "/metrics"),
     ("companies", "Companies", "/companies"),
     ("recruiters", "Recruiters", "/recruiters"),
     ("categories", "Categories", "/categories"),
-    ("metrics", "Progress", "/metrics"),
     ("rules", "Rules", "/rules"),
-    ("profile", "Profile", "/profile"),
 ]
 APPROVALS_NAV = ("approvals", "Approvals", "/approvals")
+SETTINGS_NAV = ("settings", "Settings", "/settings/autonomy")
 APPROVALS_MODULE = "ajs.web.approvals"
 CORE_PIPELINE = ["draft", "applied", "responded", "screening", "technical", "final", "offer"]
 OFFER_FILTERS = ("category", "remote_mode", "triage_status", "source", "tag", "q")
@@ -207,8 +227,37 @@ def grade_class(grade: Any) -> str:
     return {"A": "grade-a", "B": "grade-b", "C": "grade-c", "X": "grade-x"}.get(str(grade or ""), "")
 
 
+# A dashboard address stored in a text (e.g. "…: http://127.0.0.1:8765/approvals/1"). The port
+# may be stale, so it is shown as a link relative to the dashboard that is running now.
+_LOCAL_URL = re.compile(r"https?://(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(/[^\s<>\"']*)?", re.IGNORECASE)
+
+
+def local_links(text: Any) -> Markup:
+    """Escape ``text`` and turn dashboard addresses into relative links (``/approvals/1``)."""
+    if not text:
+        return Markup("")
+    raw = str(text)
+    out, last = [], 0
+    for match in _LOCAL_URL.finditer(raw):
+        found = (match.group(1) or "/").rstrip(".,;:!?)")
+        end = match.start(1) + len(found) if match.group(1) else match.end()
+        path = "/" + found.lstrip("/\\")  # never "//host" (that would leave the dashboard)
+        out.append(escape(raw[last : match.start()]))
+        out.append(Markup('<a href="{0}">{0}</a>').format(path))
+        last = end
+    out.append(escape(raw[last:]))
+    return Markup("").join(out)
+
+
+def without_local_links(text: Any) -> str:
+    """The text without dashboard addresses (and the ": " before them), for a separate button."""
+    return re.sub(r"\s*:?\s*" + _LOCAL_URL.pattern, "", str(text or ""), flags=re.IGNORECASE).strip()
+
+
 templates.env.globals.update(
     label=label,
+    plural=plural,
+    answer_text=package_service.answer_text,
     LABELS=LABELS,
     GRADES=GRADES,
     salary_text=salary_text,
@@ -225,6 +274,8 @@ templates.env.filters.update(
     tzdiff=fmt_tzdiff,
     md=render_md,
     safe_url=safe_url,
+    local_links=local_links,
+    without_local_links=without_local_links,
 )
 
 
@@ -243,12 +294,20 @@ def _currency(profile: dict[str, Any]) -> str | None:
     return ((profile.get("compensation") or {}).get("currency") or "").strip().upper() or None
 
 
+def _approvals_enabled(request: Request) -> bool:
+    return APPROVALS_MODULE in getattr(request.app.state, "optional_routers", [])
+
+
 def nav_items(request: Request) -> list[tuple[str, str, str]]:
     items = list(NAV)
-    if APPROVALS_MODULE in getattr(request.app.state, "optional_routers", []):
+    if _approvals_enabled(request):
         position = next(i for i, item in enumerate(items) if item[0] == "decisions") + 1
         items.insert(position, APPROVALS_NAV)
     return items
+
+
+def more_nav_items(request: Request) -> list[tuple[str, str, str]]:
+    return [*MORE_NAV, SETTINGS_NAV] if _approvals_enabled(request) else list(MORE_NAV)
 
 
 def _pending_count(session: Session) -> int:
@@ -263,6 +322,7 @@ def render(
         "active": active,
         "profile": profile,
         "nav": nav_items(request),
+        "nav_more": more_nav_items(request),
         "pending_decisions": _pending_count(session),
         "profile_currency": _currency(profile),
         "local_tz": local_tz_name(),
@@ -342,27 +402,33 @@ def cv_pdf_path(session: Session, app: Application | None, paths: DataPaths | No
     return path if path.suffix.lower() == ".pdf" and path.is_file() else None
 
 
-def send_queue(session: Session, paths: DataPaths | None) -> list[dict[str, Any]]:
-    """Drafts with link, CV and text to paste, oldest first."""
+def send_queue(session: Session, paths: DataPaths | None, profile: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:
+    """Drafts by where they stand, oldest first.
+
+    ``ready``: the user approved the sealed package and sends it themselves (the card shows
+    the package's form link, CV file, letter and answers). ``waiting``: a sealed package
+    waits for the user's approval. ``preparing``: Claude has not sealed a package yet.
+    ``other``: approved for Claude to send, files changed, or an earlier attempt is unclear.
+    """
     drafts = session.exec(
         select(Application).where(Application.status == "draft").order_by(col(Application.created_at), col(Application.id))
     ).all()
-    items: list[dict[str, Any]] = []
-    for position, app in enumerate(drafts, start=1):
+    groups: dict[str, list[dict[str, Any]]] = {"ready": [], "waiting": [], "preparing": [], "other": []}
+    for app in drafts:
         offer = session.get(Offer, app.offer_id)
-        items.append(
+        state = draft_state(session, paths, app, profile)
+        group = state["state"] if state["state"] in ("ready", "waiting", "preparing") else "other"
+        groups[group].append(
             {
-                "position": position,
+                "position": len(groups[group]) + 1,
                 "app": app,
                 "offer": offer,
                 "company_name": company_name(session, offer.company_id) if offer else None,
                 "agency_name": company_name(session, offer.agency_id) if offer else None,
-                "cv": session.get(CvVersion, app.cv_version_id) if app.cv_version_id else None,
-                "cv_exists": cv_pdf_path(session, app, paths) is not None,
-                "sections": split_sections(app.cover_text),
+                **state,
             }
         )
-    return items
+    return groups
 
 
 # -------------------------------------------------------------------------- pages
@@ -389,6 +455,7 @@ def dashboard(request: Request, session: SessionDep) -> HTMLResponse:
         "dashboard",
         profile=profile,
         profile_missing=paths is None or not paths.profile_file.is_file(),
+        setup_unfinished=not (profile.get("onboarding") or {}).get("completed"),
         metrics=metrics,
         upcoming=upcoming(session, days=14, profile=profile),
         events=recent_events(session, 12),
@@ -637,6 +704,7 @@ def recruiter_page(request: Request, recruiter_id: int, session: SessionDep) -> 
 @router.get("/applications", response_class=HTMLResponse)
 def applications_page(request: Request, session: SessionDep) -> HTMLResponse:
     profile = _profile(request)
+    paths = _paths(request)
     apps, facts = load_facts(session, profile=profile)
     cards: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for app in sorted(apps, key=lambda a: to_local(a.updated_at), reverse=True):
@@ -663,7 +731,7 @@ def applications_page(request: Request, session: SessionDep) -> HTMLResponse:
         columns=columns,
         total=len(apps),
         events=recent_events(session, 30),
-        queue=send_queue(session, _paths(request)),
+        queue=send_queue(session, paths, profile),
     )
 
 
@@ -784,6 +852,24 @@ def profile_page(request: Request, session: SessionDep) -> HTMLResponse:
     exists = paths is not None and paths.profile_file.is_file()
     errors, warnings = validate_file(paths) if exists and paths is not None else ([], [])
     rates = (profile.get("compensation") or {}).get("fx_rates") or {}
+    policy_values = profile.get("policies") or {}
+    settings_rows = [
+        {
+            "label": text,
+            "value": policy_text(key, policy_values.get(key)),
+            "link": "/settings/autonomy" if key == "autonomy" and _approvals_enabled(request) else None,
+        }
+        for key, text in POLICY_LABELS.items()
+    ]
+    settings_rows += [  # keys this page has no wording for yet, shown as they are
+        {"label": str(key).replace("_", " ").capitalize(), "value": policy_text(key, value), "link": None}
+        for key, value in policy_values.items()
+        if key not in POLICY_LABELS
+    ]
+    integrations = profile.get("integrations") or {}
+    connection_rows = [
+        {"label": text, "value": integration_text(key, integrations.get(key))} for key, text in INTEGRATION_LABELS.items()
+    ]
     return render(
         request,
         session,
@@ -795,7 +881,115 @@ def profile_page(request: Request, session: SessionDep) -> HTMLResponse:
         errors=errors,
         warnings=warnings,
         rates=sorted(rates.items()) if isinstance(rates, dict) else [],
+        settings_rows=settings_rows,
+        connection_rows=connection_rows,
+        setup_unfinished=exists and not (profile.get("onboarding") or {}).get("completed"),
+        settings_link=_approvals_enabled(request),
     )
+
+
+# ------------------------------------------------------------- your CV (read-only)
+
+
+def _fact_dates(obj: Any) -> str:
+    """"03/2021 – present" for jobs, projects and education; "" when there are no dates."""
+    start, end = getattr(obj, "start", None), getattr(obj, "end", None)
+    if start is None and end is None:
+        return ""
+
+    def show(value: Any) -> str:
+        if value is None:
+            return "present"
+        return value.display() if hasattr(value, "display") else str(value)
+
+    return f"{show(start) if start is not None else '?'} – {show(end)}"
+
+
+def master_cv_view(paths: DataPaths | None) -> dict[str, Any]:
+    """Master CV facts by section (jobs and projects with their bullet points), confirmed or not."""
+    if paths is None or not paths.master_cv_file.is_file():
+        return {"exists": False}
+    try:
+        from ..cv.schema import fact_label, load_master
+
+        master = load_master(paths.master_cv_file, strict=False)
+    except Exception as exc:  # noqa: BLE001 - an unreadable file is shown as a problem, not a crash
+        return {"exists": True, "error": str(exc)[:500]}
+    sections: dict[str, list[dict[str, Any]]] = {kind: [] for kind in CV_SECTIONS}
+    children: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    counts = {"confirmed": 0, "unconfirmed": 0}
+    for fact in master.facts.values():
+        confirmed = fact.kind in ("link", "footer_note") or master.is_confirmed(fact.id)
+        item = {"text": fact_label(fact), "confirmed": confirmed, "dates": _fact_dates(fact.obj), "id": fact.id, "children": []}
+        if fact.kind == "bullet" and fact.parent_id:
+            children[fact.parent_id].append(item)
+        elif fact.kind in sections:
+            sections[fact.kind].append(item)
+        else:
+            continue
+        counts["confirmed" if confirmed else "unconfirmed"] += 1
+    for items in sections.values():
+        for item in items:
+            item["children"] = children.get(item["id"], [])
+    return {
+        "exists": True,
+        "name": master.person.name,
+        "headline": master.person.headline,
+        "sections": [{"title": CV_SECTIONS[kind], "kind": kind, "items": items} for kind, items in sections.items() if items],
+        "do_not_mention": [{"phrase": a.phrase, "reason": a.reason} for a in master.do_not_mention],
+        **counts,
+    }
+
+
+def cv_version_file(paths: DataPaths | None, version: CvVersion | None, kind: str) -> Path | None:
+    """The HTML or PDF of a CV version: an existing file inside the data home's artifacts only."""
+    if paths is None or version is None:
+        return None
+    raw = version.html_path if kind == "html" else version.pdf_path
+    if not raw:
+        return None
+    try:
+        path = Path(raw).expanduser().resolve()
+        path.relative_to(paths.artifacts_dir.resolve())
+    except (OSError, ValueError):
+        return None
+    suffixes = (".html", ".htm") if kind == "html" else (".pdf",)
+    return path if path.suffix.lower() in suffixes and path.is_file() else None
+
+
+@router.get("/cv", response_class=HTMLResponse)
+def cv_page(request: Request, session: SessionDep) -> HTMLResponse:
+    paths = _paths(request)
+    rows = []
+    for version in session.exec(select(CvVersion).order_by(col(CvVersion.id).desc()).limit(200)).all():
+        offer = session.get(Offer, version.offer_id) if version.offer_id else None
+        rows.append(
+            {
+                "v": version,
+                "offer": offer,
+                "company_name": company_name(session, offer.company_id) if offer else None,
+                "html": cv_version_file(paths, version, "html") is not None,
+                "pdf": cv_version_file(paths, version, "pdf") is not None,
+            }
+        )
+    return render(request, session, "cv.html", "cv", master=master_cv_view(paths), versions=rows)
+
+
+@router.get("/cv/versions/{version_id}/{kind}")
+def cv_version_document(request: Request, version_id: int, kind: str, session: SessionDep) -> FileResponse:
+    """Open a CV version in the browser. The HTML version can be printed to PDF ("Save as PDF")."""
+    if kind not in ("html", "pdf"):
+        raise HTTPException(404, "Unknown file type")
+    path = cv_version_file(_paths(request), session.get(CvVersion, version_id), kind)
+    if path is None:
+        raise HTTPException(404, f"This CV version has no {kind.upper()} file")
+    headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}
+    if kind == "pdf":
+        return FileResponse(path, media_type="application/pdf", filename=path.name, content_disposition_type="inline", headers=headers)
+    # A generated document, shown in a sandbox: no scripts, no requests, no access to the dashboard.
+    headers["Content-Security-Policy"] = "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:"
+    headers["Referrer-Policy"] = "no-referrer"
+    return FileResponse(path, media_type="text/html; charset=utf-8", headers=headers)
 
 
 # ----------------------------------------------------------- HTMX (dashboard forms)
@@ -899,6 +1093,10 @@ def ui_change_status(
         raise HTTPException(404, "No such application")
     if to_status not in LABELS["status"]:
         raise HTTPException(422, "Unknown status")
+    if app.status == "draft" and to_status == "applied":
+        # A draft becomes "sent" only through "I have sent it" (approval of the package, or the
+        # user's own report when there is no package), never by a bare status change.
+        raise HTTPException(409, "Use “I have sent it” on the Applications page, or tell Claude that you sent it.")
     if to_status != app.status:
         _service_call(app_service.change_status, session, app, to_status, actor="dashboard", summary=summary.strip() or None)
         session.commit()
@@ -906,15 +1104,31 @@ def ui_change_status(
 
 
 @router.post("/ui/applications/{application_id}/sent")
-def ui_mark_sent(request: Request, application_id: int, session: SessionDep) -> Response:
-    """The "I have sent it" button: draft -> sent, with the date. Follow-ups are computed, not stored."""
+def ui_mark_sent(request: Request, application_id: int, session: SessionDep, reported: str = Form("")) -> Response:
+    """The "I have sent it" button, through ``services.approvals.mark_sent``.
+
+    With a sealed package: only when the user approved it to send themselves; the
+    approval is used, the package decisions are closed and the documents locked. Without
+    any package: the user's own words ("reported") are recorded as their report. A second
+    click changes nothing. Follow-ups are computed from the date, not stored.
+    """
     require_htmx(request)
+    paths = _paths(request)
+    if paths is None:
+        raise HTTPException(503, "No data home configured")
     app = session.get(Application, application_id)
     if app is None:
         raise HTTPException(404, "No such application")
-    event = _service_call(app_service.mark_sent, session, app, actor="dashboard", summary="Marked as sent in the dashboard")
-    if event is not None:
-        session.commit()
+    if app.status != "draft":
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
+    text = reported.strip()
+    package = package_service.current_package(session, app.id)  # type: ignore[arg-type]
+    if package is not None and text:
+        raise HTTPException(409, "Claude prepared a package for this application: approve it first, or tell Claude what you did.")
+    if package is None and not text:
+        raise HTTPException(422, "Write in a few words how and when you sent it.")
+    _service_call(approval_service.mark_sent, session, paths, app.id, user_reported=text or None)
+    session.commit()
     return Response(status_code=200, headers={"HX-Refresh": "true"})
 
 

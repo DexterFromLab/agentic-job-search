@@ -18,6 +18,19 @@
         {% for key, name, href in nav %}
         <li><a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ name }}{% if key == 'decisions' and pending_decisions %} <span class="badge warn" title="Waiting for your answer">{{ pending_decisions }}</span>{% endif %}</a></li>
         {% endfor %}
+        {% if nav_more %}
+        {% set current_more = nav_more|selectattr(0, 'equalto', active)|list %}
+        <li>
+          <details class="dropdown nav-more">
+            <summary{% if current_more %} aria-current="page"{% endif %}>More{% if current_more %}: {{ current_more[0][1] }}{% endif %}</summary>
+            <ul>
+              {% for key, name, href in nav_more %}
+              <li><a href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>{{ name }}</a></li>
+              {% endfor %}
+            </ul>
+          </details>
+        </li>
+        {% endif %}
       </ul>
     </nav>
   </header>

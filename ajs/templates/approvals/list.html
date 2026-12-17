@@ -17,12 +17,12 @@
   <article>
     <header>
       <strong>{{ v.offer.title if v.offer else 'Application ' ~ v.app.id }}</strong>{% if v.company %} · {{ v.company.name }}{% endif %}
-      <small class="muted"> · package #{{ v.number }} · prepared {{ v.package.created_at|dt }}</small>
+      <small class="muted"> · application package #{{ v.number }} · prepared {{ v.package.created_at|dt }}</small>
     </header>
     {% if not v.verification.ok %}<p class="small"><span class="badge warn">Changed</span> The files changed after preparing; the assistant must prepare it again.</p>{% endif %}
-    {% if v.warnings %}<p class="small"><span class="badge warn">Check</span> {{ v.warnings|length }} thing(s) to look at before approving.</p>{% endif %}
-    <p class="small">CV{% if v.letter_file %}, letter{% endif %}, {{ v.questions|length }} answer(s), {{ v.consents|length }} consent(s). Form: {{ v.package.target_url }}</p>
-    <a href="/approvals/{{ v.package.id }}" role="button" class="outline">Review and decide</a>
+    {% if v.warnings %}<p class="small"><span class="badge warn">Check</span> {{ plural(v.warnings|length, 'thing') }} to look at before approving.</p>{% endif %}
+    <p class="small">CV{% if v.letter_file %}, letter{% endif %}, {{ plural(v.questions|length, 'answer') }}, {{ plural(v.consents|length, 'consent') }}. Form: {{ v.package.target_url }}</p>
+    <a href="/approvals/{{ v.package.id }}" role="button" class="outline">Review and approve →</a>
   </article>
   {% endfor %}
   {% else %}
@@ -36,7 +36,8 @@
   <ul>
     {% for v in approved %}
     <li><a href="/approvals/{{ v.package.id }}">{{ v.offer.title if v.offer else 'Application ' ~ v.app.id }}</a>{% if v.company %} · {{ v.company.name }}{% endif %}
-      <small class="muted"> · {% for a in v.usable %}{{ label('approval_scope', a.scope) }}{% if not loop.last %}, {% endif %}{% endfor %}</small></li>
+      <small class="muted"> · {% for a in v.usable %}{{ label('approval_scope', a.scope) }}{% if not loop.last %}, {% endif %}{% endfor %}</small>
+      {% if v.user_approved %}<small> · <a href="/approvals/{{ v.package.id }}">what to do next →</a></small>{% endif %}</li>
     {% endfor %}
   </ul>
   {% else %}{{ m.empty("No approved packages are waiting to be sent.") }}{% endif %}

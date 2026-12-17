@@ -11,9 +11,14 @@
   <h2>Waiting for you <span class="muted">{{ pending|length }}</span></h2>
   {% if pending %}
   {% for d in pending %}
+  {% set is_package = d.entity_type == 'package' and d.entity_id %}
   <article id="decision-{{ d.id }}">
-    <header><strong>{{ d.question }}</strong> <small class="muted">asked {{ d.created_at|dt }}</small></header>
-    {% if d.context %}<div class="prose small">{{ d.context }}</div>{% endif %}
+    <header><strong>{% if is_package %}{{ d.question|without_local_links }}{% else %}{{ d.question|local_links }}{% endif %}</strong> <small class="muted">asked {{ d.created_at|dt }}</small></header>
+    {% if d.context %}<div class="prose small">{{ d.context|local_links }}</div>{% endif %}
+    {% if is_package %}
+    <p><a href="/approvals/{{ d.entity_id }}" role="button">Review and approve →</a></p>
+    <p class="small muted">Only you can approve it, on that page. If something should change, tell Claude in the chat.</p>
+    {% else %}
     {% if d.recommendation %}<p class="small"><strong>Claude suggests:</strong> {{ d.recommendation }}{% if d.rationale %} <span class="muted">— {{ d.rationale }}</span>{% endif %}</p>{% endif %}
     <form hx-post="/ui/decisions/{{ d.id }}/answer" hx-swap="none">
       {% if d.options %}
@@ -26,11 +31,13 @@
         <button type="submit" class="outline">{{ 'Send comment only' if d.options else 'Answer' }}</button>
       </fieldset>
     </form>
+    {% endif %}
   </article>
   {% endfor %}
   {% else %}
   {{ m.empty("Nothing is waiting for you. Claude will ask here when it needs your decision.") }}
   {% endif %}
+  <p class="small muted">Claude sees your answers the next time you write to it. Nothing is sent from this page.</p>
 </section>
 
 <section>
@@ -38,7 +45,7 @@
   {% if answered %}
   <ul>
     {% for d in answered %}
-    <li><strong>{{ d.question }}</strong><br>
+    <li><strong>{{ d.question|local_links }}</strong><br>
       <span class="prose">{{ d.answer }}</span>
       <small class="muted"> · {{ d.answered_at|dt }} · {{ label('answered_via', d.answered_via) }}</small></li>
     {% endfor %}
@@ -49,7 +56,7 @@
 {% if cancelled %}
 <section>
   <h2>Cancelled</h2>
-  <ul>{% for d in cancelled %}<li>{{ d.question }} <small class="muted">· {{ d.answered_at|dt }}{% if d.answer %} · {{ d.answer }}{% endif %}</small></li>{% endfor %}</ul>
+  <ul>{% for d in cancelled %}<li>{{ d.question|local_links }} <small class="muted">· {{ d.answered_at|dt }}{% if d.answer %} · {{ d.answer }}{% endif %}</small></li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% endblock %}

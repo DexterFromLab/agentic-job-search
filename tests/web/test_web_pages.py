@@ -19,6 +19,7 @@ EMPTY_PAGES = {
     "/metrics": "Charts appear after you send your first application",
     "/rules": "No rules yet",
     "/profile": "Your profile",
+    "/cv": "No CV facts yet",
 }
 
 
@@ -41,7 +42,14 @@ def test_web_missing_profile_shows_setup_banner(client, home):
 def test_web_profile_page_shows_values_and_validation_errors(client, home):
     page = client.get("/profile").text
     assert "Alex Example" in page and "Robotics Engineer" in page and "on-call duty" in page
-    assert "Min grade to apply" in page and "Standard answers" in page
+    assert "Standard answers" in page and "Your settings" in page and "Rules Claude follows" not in page
+    # Settings in plain words, not raw keys and values.
+    for text in ("Who sends applications", "I send every application myself", "Apply only to",
+                 "good or strong matches (grade B or better)", "remind me after 10 days without a reply",
+                 "Optional consent boxes on forms", "ask me each time", "Filling in forms in a browser"):
+        assert text in page, text
+    for raw in ("prepare_only", "Min grade to apply", "Autonomy", "Followup after days"):
+        assert raw not in page, raw
     home.profile_file.write_text(
         home.profile_file.read_text(encoding="utf-8").replace("followup_after_days: 10", "followup_after_days: soon"),
         encoding="utf-8",
@@ -161,3 +169,104 @@ def test_web_only_local_hosts_allowed(client):
 def test_web_static_files_are_served(client):
     for path in ("/static/app.css", "/static/app.js", "/static/vendor/htmx.min.js", "/static/vendor/pico.min.css"):
         assert client.get(path).status_code == 200, path
+
+
+def test_web_settings_link_on_profile_and_in_nav_with_the_approvals_module(client):
+    client.app.state.optional_routers = ["ajs.web.approvals"]
+    page = client.get("/profile").text
+    assert 'href="/settings/autonomy"' in page  # "change" next to "Who sends applications"
+    assert 'href="/settings/autonomy"' in client.get("/").text  # Settings under "More"
+
+
+def test_web_nav_puts_the_pages_a_new_user_needs_first(client):
+    client.app.state.optional_routers = ["ajs.web.approvals"]
+    nav = client.get("/").text.split("<nav>", 1)[1].split("</nav>", 1)[0]
+    first = ['href="/"', 'href="/decisions"', 'href="/approvals"', 'href="/applications"', 'href="/offers"']
+    positions = [nav.index(h) for h in first]
+    assert positions == sorted(positions)
+    more = nav.index(">More<")
+    assert all(p < more for p in positions)
+    for later in ('href="/companies"', 'href="/recruiters"', 'href="/categories"', 'href="/rules"', 'href="/metrics"'):
+        assert nav.index(later) > more, later
+    assert 'href="/cv"' in nav
+
+
+def test_web_setup_banner_while_onboarding_is_not_finished(client, home):
+    assert "Your setup is not finished" not in client.get("/").text
+    home.profile_file.write_text(
+        home.profile_file.read_text(encoding="utf-8").replace("completed: true", "completed: false"), encoding="utf-8"
+    )
+    for path in ("/", "/profile"):
+        assert "let&#39;s continue the setup" in client.get(path).text or "let's continue the setup" in client.get(path).text
+
+
+def test_web_plurals_and_match_legend(client, api, seeded):
+    offer = api.post("/api/offers", {"title": "Backend Engineer"})
+    api.post("/api/applications", {"offer_id": offer["id"], "status": "draft"})
+    home = client.get("/").text
+    assert "1 draft<" in home and "1 drafts" not in home
+    assert "the number is the score out of 100" in client.get("/offers").text
+
+
+def test_web_decisions_show_dashboard_addresses_as_relative_links(client, session):
+    from ajs.services import decisions
+
+    decisions.add_decision(session, question="Look at the summary at http://127.0.0.1:8765/rules first?", options=["Yes", "No"])
+    session.commit()
+    page = client.get("/decisions").text
+    assert '<a href="/rules">/rules</a>' in page and "127.0.0.1:8765" not in page
+    assert "Claude sees your answers the next time you write to it. Nothing is sent from this page." in page
+    assert '<a href="/rules">' in client.get("/").text
+
+
+def _write_master(home):
+    from pathlib import Path
+
+    import yaml
+
+    fixture = Path(__file__).resolve().parents[1] / "cv" / "fixtures" / "master.yaml"
+    data = yaml.safe_load(fixture.read_text(encoding="utf-8"))
+    data["do_not_mention"] = [{"phrase": "Initrode", "reason": "short internship"}]
+    home.master_cv_file.write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+
+
+def test_web_cv_page_lists_confirmed_and_unconfirmed_facts_by_job(client, home):
+    _write_master(home)
+    page = client.get("/cv").text
+    assert "Software Engineer @ Acme Robotics" in page and "03/2021 – present" in page
+    acme = page.split("Software Engineer @ Acme Robotics", 1)[1].split("</article>", 1)[0]
+    assert "Built a REST API in Python and FastAPI" in acme and "✓ confirmed" in acme
+    assert "Deployed the dashboard services on Kubernetes." in acme and "not confirmed yet" in acme
+    assert "Never mention" in page and "Initrode" in page and "short internship" in page
+    assert "fact not confirmed yet" in page or "facts not confirmed yet" in page
+    assert "acme-k8s" not in page  # no internal ids
+
+
+def test_web_cv_versions_open_only_files_inside_the_artifacts(client, session, home, tmp_path):
+    from ajs.models import CvVersion
+
+    folder = home.artifacts_dir / "cv" / "1"
+    folder.mkdir(parents=True)
+    (folder / "cv.html").write_text("<html><body><h1>Alex Example</h1><script>alert(1)</script></body></html>", encoding="utf-8")
+    (folder / "cv.pdf").write_bytes(b"%PDF-1.4 test")
+    outside = tmp_path / "outside.html"
+    outside.write_text("<html>secret</html>", encoding="utf-8")
+    inside = CvVersion(label="backend-en", html_path=str(folder / "cv.html"), pdf_path=str(folder / "cv.pdf"))
+    sneaky = CvVersion(label="sneaky", html_path=str(folder / ".." / ".." / ".." / ".." / outside.name), pdf_path=str(outside))
+    wrong_type = CvVersion(label="wrong", html_path=str(folder / "cv.pdf"), pdf_path=str(folder / "cv.html"))
+    session.add_all([inside, sneaky, wrong_type])
+    session.commit()
+
+    page = client.get("/cv").text
+    assert "backend-en" in page and f'href="/cv/versions/{inside.id}/html"' in page and f'href="/cv/versions/{inside.id}/pdf"' in page
+    assert f'href="/cv/versions/{sneaky.id}/html"' not in page and "Save as PDF" in page
+
+    html = client.get(f"/cv/versions/{inside.id}/html")
+    assert html.status_code == 200 and html.headers["content-type"].startswith("text/html")
+    assert "sandbox" in html.headers["content-security-policy"]  # no scripts, no access to the dashboard
+    assert "attachment" not in html.headers.get("content-disposition", "")
+    pdf = client.get(f"/cv/versions/{inside.id}/pdf")
+    assert pdf.status_code == 200 and pdf.headers["content-type"] == "application/pdf"
+    for path in (f"/cv/versions/{sneaky.id}/html", f"/cv/versions/{sneaky.id}/pdf", f"/cv/versions/{wrong_type.id}/html",
+                 f"/cv/versions/{wrong_type.id}/pdf", f"/cv/versions/{inside.id}/txt", "/cv/versions/999/html"):
+        assert client.get(path).status_code == 404, path

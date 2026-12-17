@@ -12,12 +12,16 @@
   <strong>Your profile is not set up yet.</strong>
   Ask Claude: <em>"help me set up my job search"</em>. It will ask about the jobs you want, where you can work and your salary expectations.
 </div>
+{% elif setup_unfinished %}
+<div class="banner warn-banner">
+  <strong>Your setup is not finished.</strong> Tell Claude <em>“let's continue the setup”</em>.
+</div>
 {% endif %}
 
 {% if pending %}
 <div class="banner">
   <strong>Waiting for you: {{ pending_decisions }} {{ 'decision' if pending_decisions == 1 else 'decisions' }}.</strong>
-  <ul class="compact-list">{% for d in pending %}<li>{{ d.question }}</li>{% endfor %}</ul>
+  <ul class="compact-list">{% for d in pending %}<li>{% if d.entity_type == 'package' and d.entity_id %}{{ d.question|without_local_links }} · <a href="/approvals/{{ d.entity_id }}">Review and approve →</a>{% else %}{{ d.question|local_links }}{% endif %}</li>{% endfor %}</ul>
   <a href="/decisions">Answer here</a> or tell Claude in the chat.
 </div>
 {% endif %}
@@ -25,9 +29,9 @@
 <div class="kpis">
   <article class="kpi"><small>Offers found</small><strong>{{ metrics.offers_total }}</strong><small>{{ metrics.offers_by_triage.shortlisted }} on the shortlist</small></article>
   <article class="kpi"><small>Evaluated</small><strong>{{ metrics.offers_evaluated }}</strong><small>{{ metrics.evaluations_by_grade.A }} strong · {{ metrics.evaluations_by_grade.B }} good matches</small></article>
-  <article class="kpi"><small>Applications sent</small><strong>{{ metrics.sent }}</strong><small>{{ metrics.by_status.draft }} drafts</small></article>
+  <article class="kpi"><small>Applications sent</small><strong>{{ metrics.sent }}</strong><small>{{ plural(metrics.by_status.draft, 'draft') }}</small></article>
   <article class="kpi"><small>Replies</small><strong>{{ metrics.responded }}</strong><small>{{ metrics.response_rate|pct }} of sent</small></article>
-  <article class="kpi"><small>Interviews</small><strong>{{ metrics.interviews }}</strong><small>in {{ metrics.applications_with_interview }} processes</small></article>
+  <article class="kpi"><small>Interviews</small><strong>{{ metrics.interviews }}</strong><small>in {{ plural(metrics.applications_with_interview, 'process', 'processes') }}</small></article>
   <article class="kpi"><a href="/followups"><small>Follow-ups due</small><strong>{{ followups_total }}</strong><small>quiet for {{ profile.policies.followup_after_days if profile.policies else '' }}+ days</small></a></article>
 </div>
 
@@ -83,6 +87,7 @@
       {% endfor %}
       </tbody>
     </table></div>
+    <p class="small muted">Match: A strong, B good, C possible, X not a fit; the number is the score out of 100.</p>
     {% else %}
     {{ m.empty("No evaluated matches yet. Ask Claude: 'evaluate the new offers'.") }}
     {% endif %}

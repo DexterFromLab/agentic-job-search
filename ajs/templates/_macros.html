@@ -58,32 +58,52 @@
 {% endfor %}
 {%- endmacro %}
 
+{% macro employer(item) -%}
+{%- if item.company_name %}{{ item.company_name }}{% elif item.agency_name %}through {{ item.agency_name }}{% else %}employer not named{% endif -%}
+{%- endmacro %}
+
+{# The four steps to send an approved package yourself. k = send kit built from the sealed package files. #}
+{% macro send_steps(k, app_id, title) -%}
+<ol class="send-steps">
+  <li><strong>Open the employer's form.</strong><br>
+    {% if k.target_url and k.target_url|safe_url %}<a role="button" class="outline" href="{{ k.target_url|safe_url }}" target="_blank" rel="noopener noreferrer">Open the form ↗</a>
+    <br><small class="muted">{{ k.target_url }}</small>{% else %}<span class="muted">no link in the package</span>{% endif %}</li>
+  <li><strong>Attach your CV.</strong> Download it, then choose this file in the form.<br>
+    <a role="button" class="outline" href="/approvals/{{ k.package_id }}/cv?download=1" download="{{ k.cv_file }}">Download {{ k.cv_file }}</a>
+    <a class="small" href="/approvals/{{ k.package_id }}/cv" target="_blank" rel="noopener">look at it first ↗</a></li>
+  <li><strong>Copy the letter and the answers</strong> into the form, one field at a time.
+    {% if k.letter %}
+    <div class="cover-section">
+      <div class="cover-head"><strong>Cover letter</strong>
+        <button type="button" class="outline secondary copy-btn" data-copy="{{ k.letter }}">Copy</button></div>
+      <div class="cover-body">{{ k.letter }}</div>
+    </div>
+    {% endif %}
+    {% for q in k.questions %}
+    <div class="cover-section">
+      <div class="cover-head"><strong>{{ q.question }}</strong>
+        <button type="button" class="outline secondary copy-btn" data-copy="{{ answer_text(q) }}">Copy</button></div>
+      <div class="cover-body">{{ answer_text(q) or '—' }}</div>
+    </div>
+    {% endfor %}
+    {% if k.consents %}
+    <p class="small">Consent boxes:</p>
+    <ul class="compact-list small">{% for c in k.consents %}<li>{{ c.question }}: <strong>{{ 'tick it' if c.answer else 'leave it unticked' }}</strong></li>{% endfor %}</ul>
+    {% endif %}
+    {% if not k.letter and not k.questions %}<p class="small muted">Nothing to copy: this package has no letter and no answers.</p>{% endif %}
+  </li>
+  <li><strong>Send it on the employer's site, then come back here.</strong><br>
+    <button class="sent-btn" hx-post="/ui/applications/{{ app_id }}/sent" hx-confirm="Did you send the application “{{ title }}” on the employer's site?">I have sent it ✓</button>
+    <small class="muted">or tell Claude that you sent it. A follow-up reminder appears later.</small></li>
+</ol>
+{%- endmacro %}
+
 {% macro send_packet(item, total) -%}
-{% set a = item.app %}{% set o = item.offer %}
+{% set o = item.offer %}
 <details class="packet"{% if item.position == 1 %} open{% endif %}>
   <summary><strong>{{ item.position }}/{{ total }} · {{ o.title if o else 'Offer removed' }}</strong>
-    <span class="muted"> · {% if item.company_name %}{{ item.company_name }}{% elif item.agency_name %}through {{ item.agency_name }}{% else %}employer not named{% endif %}</span></summary>
-  <div class="packet-grid">
-    <div>
-      <small class="muted">1. Job ad and application form</small><br>
-      {% if o and o.url and o.url|safe_url %}<a role="button" class="outline" href="{{ o.url|safe_url }}" target="_blank" rel="noopener noreferrer">Open the job ad ↗</a>{% else %}<span class="muted">no link</span>{% endif %}
-    </div>
-    <div>
-      <small class="muted">2. CV to attach</small><br>
-      {% if item.cv and item.cv.pdf_path %}<code class="path">{{ item.cv.pdf_path }}</code><br>
-      <button type="button" class="outline secondary copy-btn" data-copy="{{ item.cv.pdf_path }}">Copy file path</button>
-      {% if item.cv_exists %}<a href="/applications/{{ a.id }}/cv" target="_blank" rel="noopener">preview PDF ↗</a>{% else %}<span class="badge st-rejected">file missing</span>{% endif %}
-      <br><small class="muted">In the file picker you can paste this path (Ctrl+L on most systems).</small>
-      {% else %}<span class="muted">no CV chosen yet</span>{% endif %}
-    </div>
-  </div>
-  <small class="muted">3. Text to paste (every section is a separate field in the form)</small>
-  {{ cover_sections(item.sections) }}
-  {% if a.expected_salary_text %}<p class="small"><strong>Salary expectation, if asked:</strong> {{ a.expected_salary_text }}</p>{% endif %}
-  {% if a.notes %}<p class="small"><strong>Notes:</strong> {{ a.notes }}</p>{% endif %}
-  <small class="muted">4. After sending</small><br>
-  <button class="sent-btn" hx-post="/ui/applications/{{ a.id }}/sent" hx-confirm="Do you confirm that the application “{{ o.title if o else '' }}” was sent?">I have sent it ✓</button>
-  <small class="muted">marks it as sent today; a follow-up reminder appears automatically later</small>
+    <span class="muted"> · {{ employer(item) }}</span></summary>
+  {{ send_steps(item.kit, item.app.id, o.title if o else '') }}
 </details>
 {%- endmacro %}
 
