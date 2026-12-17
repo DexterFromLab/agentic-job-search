@@ -9,7 +9,7 @@ if [ -n "$PY" ]; then uv python pin "$PY" >/dev/null; fi
 uv sync --group dev --quiet
 uv run python --version
 echo "== unit and integration tests (no browser, no LaTeX in this image)"
-uv run pytest -q -p no:warnings -m "not browser and not latex" 2>&1 | tail -3
+uv run pytest -p no:warnings -m "not browser and not latex" 2>&1 | tail -2
 echo "== first run"
 export AJS_HOME="$HOME/ajs-data"
 uv run ajs doctor || true

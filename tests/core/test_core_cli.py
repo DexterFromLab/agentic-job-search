@@ -111,3 +111,19 @@ def test_eval_export_default_goes_to_drafts(home, cli):
     expected = home.drafts_dir / "evaluations" / f"{now_local():%Y-%m-%d}"
     assert data["out_dir"] == str(expected)
     assert (expected / data["batches"][0]["file"].split("/")[-1]).is_file()
+
+
+def test_inbox_record_manual_without_message_id(home, cli):
+    offer = cli("offers", "add", "-", "--json", stdin='{"title": "Data Engineer", "company": "Acme Robotics", "url": "https://jobs.example.com/acme/de"}')
+    assert offer.code == 0, offer.err
+    assert cli("apps", "create", "--offer", "1").code == 0
+    args = ("inbox", "record", "--provider", "manual", "--kind", "acknowledgement", "--app", "1",
+            "--summary", "Thanks for applying", "--json")
+    first = cli(*args)
+    assert first.code == 0, first.err
+    mid = first.json()["message"]["message_id"]
+    assert mid.startswith("manual-")
+    again = cli(*args)
+    assert again.code == 0 and again.json()["created"] is False
+    missing = cli("inbox", "record", "--provider", "gmail", "--kind", "other", "--summary", "x")
+    assert missing.code == 1

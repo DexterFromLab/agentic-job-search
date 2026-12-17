@@ -17,6 +17,8 @@ security, other    stored only
 
 from __future__ import annotations
 
+import hashlib
+
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -81,7 +83,7 @@ def _application_for_thread(session: Session, thread_id: str | None) -> Applicat
 def record_message(
     session: Session,
     *,
-    message_id: str,
+    message_id: str | None,
     kind: str,
     actor: str = "agent",
     provider: str = "manual",
@@ -93,8 +95,13 @@ def record_message(
     received_at: Any = None,
 ) -> RecordResult:
     message_id = (message_id or "").strip()
+    if not message_id and provider == "manual":
+        # A pasted e-mail has no provider id: derive a stable one from its content, so pasting
+        # the same message twice is still recognised as a duplicate.
+        basis = "|".join(str(v or "") for v in (application_id, kind, sender, subject, summary, received_at))
+        message_id = "manual-" + hashlib.sha256(basis.encode("utf-8")).hexdigest()[:16]
     if not message_id:
-        raise ServiceError("inbox: message_id is required")
+        raise ServiceError("inbox: message_id is required for e-mails from a mail provider")
     check_choice("mail_kind", kind, "kind")
     check_choice("mail_provider", provider, "provider")
     check_actor(actor)

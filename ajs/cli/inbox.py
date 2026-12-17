@@ -11,7 +11,10 @@ from ._common import add_parser, emit, group, session_scope, table
 def register(subparsers: Any) -> None:
     actions = group(subparsers, "inbox", "recruitment e-mails: record (once per message id), checked, list, seen ids")
     record = add_parser(actions, "record", help="record a classified e-mail; updates the linked application")
-    record.add_argument("--message-id", required=True)
+    record.add_argument(
+        "--message-id",
+        help="provider message id; optional with --provider manual (pasted e-mails get a stable id from their content)",
+    )
     record.add_argument("--kind", required=True, help="rejection, invitation, acknowledgement, question, offer, security, other")
     record.add_argument("--thread-id")
     record.add_argument("--provider", default="manual", help="gmail, manual, other")
@@ -62,8 +65,8 @@ def run_record(args: argparse.Namespace) -> int:
 
     def text() -> str:
         if not data["created"]:
-            return f"Already recorded: {args.message_id} (nothing changed)."
-        line = f"Recorded {args.kind} e-mail {args.message_id}"
+            return f"Already recorded: {data['message']['message_id']} (nothing changed)."
+        line = f"Recorded {args.kind} e-mail {data['message']['message_id']}"
         if data["message"]["application_id"]:
             line += f" for application {data['message']['application_id']}"
         if data["status_change"]:
