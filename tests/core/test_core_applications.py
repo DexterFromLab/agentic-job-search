@@ -3,6 +3,7 @@
 import json
 from datetime import datetime, timedelta
 
+import pytest
 from sqlmodel import select
 
 from ajs.models import ApplicationEvent
@@ -128,14 +129,47 @@ def test_list_filters_tags_and_search(api):
     assert api.get("/api/search", params={"q": "ros"})["offers"][0]["title"] == "ROS Engineer"
 
 
-def test_delete_offer_cascades(api, seeded):
+def test_records_with_history_cannot_be_deleted(api, seeded):
     client = api.client
-    assert client.delete(f"/api/offers/{seeded['offer']}").status_code == 204
-    assert client.get(f"/api/applications/{seeded['application']}").status_code == 404
-    assert api.get("/api/events", params={"application_id": seeded["application"]}) == []
-    assert client.get(f"/api/interviews/{seeded['interview']}").status_code == 404
-    assert api.get(f"/api/offers/{seeded['duplicate']}")["duplicate_of_id"] is None
-    assert client.get(f"/api/recruiters/{seeded['recruiter']}").status_code == 200
+    events_before = api.get("/api/events", params={"application_id": seeded["application"]})
+    assert events_before
+    for path in (
+        f"/api/offers/{seeded['offer']}",
+        f"/api/applications/{seeded['application']}",
+        f"/api/companies/{seeded['company']}",
+        f"/api/interviews/{seeded['interview']}",
+        f"/api/decisions/{seeded['decision']}",
+        f"/api/local-rules/{seeded['rule']}",
+        f"/api/session-notes/{seeded['session_note']}",
+        f"/api/evaluations/{seeded['evaluation']}",
+    ):
+        assert client.delete(path).status_code == 405, path
+    assert client.get(f"/api/applications/{seeded['application']}").status_code == 200
+    assert api.get("/api/events", params={"application_id": seeded["application"]}) == events_before
+    # Offers are archived instead; the application and its history stay.
+    archived = api.post(f"/api/offers/{seeded['offer']}/archive", {"reason": "closed"}, status=200)
+    assert archived["triage_status"] == "archived" and "Archived: closed" in archived["notes"]
+    assert api.get("/api/events", params={"application_id": seeded["application"]}) == events_before
+
+
+def test_only_history_free_records_have_delete_routes(client):
+    paths = client.app.openapi()["paths"]
+    deletable = sorted(path for path, methods in paths.items() if "delete" in methods)
+    assert deletable == [
+        "/api/flags/{item_id}",
+        "/api/recruiters/{item_id}",
+        "/api/research-notes/{item_id}",
+        "/api/tags/{item_id}",
+    ]
+
+
+def test_deleting_a_recruiter_keeps_the_history(api, seeded):
+    events = api.get("/api/events", params={"application_id": seeded["application"]})
+    assert api.client.delete(f"/api/recruiters/{seeded['recruiter']}").status_code == 204
+    after = api.get("/api/events", params={"application_id": seeded["application"]})
+    assert [e["id"] for e in after] == [e["id"] for e in events]
+    assert all(e["recruiter_id"] is None for e in after)
+    assert api.client.get(f"/api/interviews/{seeded['interview']}").status_code == 200
 
 
 def test_new_application_tags_offer_and_shortlists_it(api):
@@ -181,7 +215,7 @@ def test_company_limit_blocks_with_exit_code_2(home, cli):
     ids = _offers(cli, "Acme Robotics", ["Role A", "Role B", "Role C", "Role D"])
     assert cli("apps", "create", "--offer", str(ids[0]), "--status", "applied").code == 0
     assert cli("apps", "create", "--offer", str(ids[1])).code == 0
-    assert cli("apps", "create", "--offer", str(ids[2]), "--status", "screening").code == 0
+    assert cli("apps", "create", "--offer", str(ids[2]), "--status", "applied").code == 0
     blocked = cli("apps", "create", "--offer", str(ids[3]))
     assert blocked.code == 2
     assert "limit is 3" in blocked.err and "policies.max_open_applications_per_company" in blocked.err
@@ -196,6 +230,9 @@ def test_closed_applications_do_not_count_towards_limit(home, cli):
     for offer_id in ids[:3]:
         assert cli("apps", "create", "--offer", str(offer_id), "--status", "applied").code == 0
     assert cli("apps", "status", "1", "rejected").code == 0
+    # A recent rejection blocks other roles at the company until the user makes an exception.
+    assert cli("apps", "create", "--offer", str(ids[3])).code == 2
+    assert cli("offers", "update", str(ids[3]), "--set", "user_exception=the team lead asked me to apply").code == 0
     assert cli("apps", "create", "--offer", str(ids[3])).code == 0
 
 
@@ -221,7 +258,9 @@ def test_reapply_cooldown_blocks_same_role_at_same_company(home, cli):
     blocked = cli("apps", "create", "--offer", str(repost["id"]))
     assert blocked.code == 2 and "reapply_cooldown_days" in blocked.err
     other_role = _offers(cli, "Acme Robotics", ["Firmware Engineer"])[0]
-    assert cli("apps", "create", "--offer", str(other_role)).code == 0
+    # After a rejection, another role at the same company waits too (methodology R50).
+    other = cli("apps", "create", "--offer", str(other_role))
+    assert other.code == 2 and "rejected you" in other.err
     assert cli("profile", "set", "policies.reapply_cooldown_days", "0").code == 0
     assert cli("apps", "create", "--offer", str(repost["id"])).code == 0
 
@@ -240,3 +279,24 @@ def test_cli_status_change_with_message_id_and_actor(home, cli):
     assert [e["to_status"] for e in shown["events"] if e["type"] == "status_change"] == ["applied", "rejected"]
     note = cli("apps", "event", "1", "--type", "call", "--summary", "Feedback call", "--json")
     assert note.code == 0 and note.json()["type"] == "call"
+
+
+def test_a_sent_application_stays_sent_for_the_gate(session):
+    """Duplicate-send protection reads the history, not only the editable status (architecture M1)."""
+    from ajs.services.applications import change_status, sent_evidence
+    from ajs.services.errors import PolicyBlocked
+    from ajs.services.offers import add_offer
+    from ajs.services.applications import create_application
+
+    offer = add_offer(session, {"title": "QA Engineer", "company": "Bluefin Mobility", "url": "https://jobs.example.com/b/1"}).offer
+    app = create_application(session, {"offer_id": offer.id}, actor="agent")
+    assert sent_evidence(session, app) == []
+    change_status(session, app, "applied", actor="agent", summary="sent by the user")
+    with pytest.raises(PolicyBlocked):
+        change_status(session, app, "draft", actor="agent", summary="oops")
+    with pytest.raises(PolicyBlocked):
+        change_status(session, app, "draft", actor="user")  # a correction needs the user's words
+    change_status(session, app, "draft", actor="user", summary="it was never sent: the form failed")
+    assert app.applied_at is None and sent_evidence(session, app) == []
+    change_status(session, app, "applied", actor="user", summary="sent now")
+    assert any("history" in r for r in sent_evidence(session, app))

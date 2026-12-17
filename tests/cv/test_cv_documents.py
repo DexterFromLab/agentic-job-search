@@ -108,7 +108,7 @@ def test_unconfirmed_facts_create_a_pending_decision(cv_home, session, offer, ma
     decision = result["decision"]
     assert decision is not None and decision.status == "pending"
     assert decision.entity_type == "cv_version" and decision.entity_id == result["version"].id
-    assert "acme-k8s" in decision.context
+    assert "Kubernetes" in decision.context and "acme-k8s" not in decision.context  # the user sees the fact, not its id
     assert any(i.severity == "needs_confirmation" for i in result["issues"])
 
 
@@ -249,7 +249,7 @@ def test_letter_claims_are_flagged_and_unconfirmed_facts_create_a_decision(cv_ho
     codes = {f["code"] for f in result["audit"]["findings"]}
     assert "unsupported_technology" in codes
     decision = result["decision"]
-    assert decision is not None and decision.entity_type == "application" and "acme-k8s" in decision.context
+    assert decision is not None and decision.entity_type == "application" and "Kubernetes" in decision.context and "acme-k8s" not in decision.context
 
 
 def test_letter_errors(cv_home, session, app):

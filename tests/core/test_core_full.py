@@ -103,7 +103,10 @@ def test_draft_is_not_counted_as_sent_and_interview_means_screening(api, iso):
     api.post("/api/interviews", {"application_id": app["id"], "scheduled_at": iso(timedelta(days=2)), "kind": "hr"})
     draft = api.post("/api/offers", {"title": "Back to draft"})
     moved = api.post("/api/applications", {"offer_id": draft["id"], "status": "applied", "applied_at": iso(-timedelta(days=3))})
-    api.post(f"/api/applications/{moved['id']}/status", {"to_status": "draft"}, status=200)
+    # Moving a sent application back to draft corrects the record: only the user, with their words.
+    api.post(f"/api/applications/{moved['id']}/status", {"to_status": "draft"}, status=409)
+    api.post(f"/api/applications/{moved['id']}/status", {"to_status": "draft", "summary": "never sent: the form failed"},
+             status=200, headers={"X-AJS-Actor": "user"})
     metrics = api.get("/api/metrics")
     assert metrics["sent"] == 1
     funnel = {row["stage"]: row["count"] for row in metrics["funnel"]}

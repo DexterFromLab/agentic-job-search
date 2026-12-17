@@ -71,6 +71,10 @@ class Company(SQLModel, table=True):
     notes: Optional[str] = None
     # Corporate group: the per-company application limit counts the whole group when set.
     group_name: Optional[str] = Field(default=None, index=True)
+    # The user's stop: while set, no new application, plan item or package for this company.
+    # Changed only through ``ajs companies stop|resume`` (services.companies), never by --set.
+    stop_reason: Optional[str] = None
+    stopped_at: Optional[datetime] = None
     # Careers page catalogue (latest check; history in careers_snapshots).
     region: Optional[str] = None  # administrative region, free text
     locations: Optional[str] = None  # office cities, "; "-separated
@@ -364,7 +368,7 @@ class Approval(SQLModel, table=True):
     package_hash: str
     scope: str  # user_submits | automation_submits
     approved_at: datetime = Field(default_factory=now_utc)
-    approved_via: str = "dashboard"
+    approved_via: str  # no default: only the dashboard handler sets it, so a row built elsewhere fails or names its origin
     consumed_at: Optional[datetime] = None
     revoked_at: Optional[datetime] = None
     note: Optional[str] = None

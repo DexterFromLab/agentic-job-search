@@ -15,9 +15,9 @@ from sqlmodel import Session, col, select
 
 from ..labels import LABELS
 from ..models import Application, ApplicationEvent, Company, CvVersion, Offer, Recruiter
-from ..timeutil import now_utc
+from ..timeutil import now_utc, to_aware
 from .common import add_tag, check_actor, check_choice, coerce_datetime, get_or_404, reject_unknown, touch
-from .companies import group_company_ids
+from .companies import group_company_ids, stop_message, stopped_company
 from .errors import Conflict, PolicyBlocked, ServiceError
 from .profile import company_limit, reapply_cooldown_days
 
@@ -67,7 +67,50 @@ def mark_offer_applied(session: Session, offer_id: int) -> None:
     session.add(offer)
 
 
+def _last_correction(session: Session, app: Application) -> ApplicationEvent | None:
+    """The latest move back to ``draft`` made by the user (a corrected record)."""
+    return session.exec(
+        select(ApplicationEvent)
+        .where(
+            ApplicationEvent.application_id == app.id,
+            ApplicationEvent.type == "status_change",
+            ApplicationEvent.to_status == "draft",
+            ApplicationEvent.from_status != "draft",
+            col(ApplicationEvent.actor).in_(["user", "dashboard"]),
+        )
+        .order_by(col(ApplicationEvent.id).desc())
+    ).first()
+
+
+def sent_evidence(session: Session, app: Application) -> list[str]:
+    """Why this application counts as sent, from records that a status edit alone does not erase.
+
+    The status, the sending date and the history all count. Only a correction by the user
+    (a move back to ``draft`` with a reason) clears what came before it. A withdrawal after
+    sending keeps the sending date: the application was sent.
+    """
+    reasons: list[str] = []
+    if app.status not in NOT_SENT_STATUSES:
+        reasons.append(f"application {app.id} is '{app.status}'")
+    if app.applied_at is not None:
+        reasons.append(f"application {app.id} has a sending date ({to_aware(app.applied_at):%Y-%m-%d})")
+    correction = _last_correction(session, app)
+    query = select(ApplicationEvent).where(
+        ApplicationEvent.application_id == app.id,
+        ApplicationEvent.type == "status_change",
+        col(ApplicationEvent.to_status).not_in(sorted(NOT_SENT_STATUSES)),
+    )
+    if correction is not None:
+        query = query.where(col(ApplicationEvent.id) > correction.id)  # recorded after the correction
+    moved = session.exec(query.order_by(col(ApplicationEvent.id).desc())).first()
+    if moved is not None:
+        reasons.append(f"its history shows it was recorded as '{moved.to_status}'")
+    return reasons
+
+
 def apply_status_side_effects(session: Session, app: Application, to_status: str, at: datetime) -> None:
+    if to_status == "draft":
+        app.applied_at = None  # a corrected record (checked in change_status)
     if to_status not in NOT_SENT_STATUSES and app.applied_at is None:
         app.applied_at = at
     if to_status not in NOT_SENT_STATUSES:
@@ -97,6 +140,15 @@ def change_status(
     check_actor(actor)
     if to_status == app.status:
         raise Conflict(f"Application {app.id} already has status '{app.status}'")
+    if to_status == "draft" and sent_evidence(session, app):
+        # Un-sending an application is a correction of the record that only the user can make:
+        # otherwise a status edit would reopen the way to sending it twice.
+        if actor not in ("user", "dashboard") or not (summary or "").strip():
+            raise PolicyBlocked(
+                f"Application {app.id} is recorded as '{app.status}'. Moving it back to '{to_status}' corrects the "
+                "record and is the user's decision: with their explicit word, record it with --actor user and a "
+                "summary of what they said (for example \"it was never sent: the form failed\")."
+            )
     if recruiter_id is not None and session.get(Recruiter, recruiter_id) is None:
         raise ServiceError(f"Recruiter {recruiter_id} does not exist")
     at = at or now_utc()
@@ -200,8 +252,8 @@ def check_company_limit(session: Session, offer: Offer, profile: dict[str, Any] 
         who = f"{company.name} (group {company.group_name})" if company.group_name else company.name
         raise PolicyBlocked(
             f"{who} already has {len(active)} open or draft application(s); your limit is {limit} per company. "
-            "Nothing was created. If you want more, raise the limit yourself, e.g. "
-            f"`ajs profile set policies.max_open_applications_per_company {limit + 1}`, "
+            "Nothing was created. Raising the limit is the candidate's decision. With their explicit yes, run "
+            f"`ajs profile set policies.max_open_applications_per_company {limit + 1}`; "
             "or close an old application first.",
             details=[f"application {a.id}: {a.status}" for a in active],
         )
@@ -214,9 +266,11 @@ def check_reapply_cooldown(session: Session, offer: Offer, profile: dict[str, An
 
     days = reapply_cooldown_days(profile or {})
     company = limit_company(session, offer)
-    if not days or company is None:
+    if not days or company is None or offer.user_exception:
         return
     title = normalize_title(offer.title)
+    if not title:
+        return
     since = now_utc() - timedelta(days=days)
     offers = [o for o in _offers_of(session, group_company_ids(session, company)) if o.id != offer.id and normalize_title(o.title) == title]
     if not offers:
@@ -231,8 +285,56 @@ def check_reapply_cooldown(session: Session, offer: Offer, profile: dict[str, An
     if recent is not None:
         raise PolicyBlocked(
             f"You applied for '{offer.title}' at {company.name} less than {days} days ago (application {recent.id}). "
-            "Nothing was created. If you want to apply again anyway, shorten the waiting time yourself, e.g. "
-            "`ajs profile set policies.reapply_cooldown_days 30`."
+            "Nothing was created. Applying again this soon is the candidate's decision. With their explicit yes, "
+            f"record it as an exception for this offer: `ajs offers update {offer.id} --set user_exception=\"<their words>\"` "
+            "(the waiting time for every company is `policies.reapply_cooldown_days`)."
+        )
+
+
+# Statuses that mean the company is talking to the candidate right now.
+IN_PROCESS_STATUSES = ("responded", "screening", "technical", "final", "offer")
+
+
+def check_company_process(session: Session, offer: Offer, profile: dict[str, Any] | None) -> None:
+    """Block an application to a company (or group) that rejected the candidate recently, or
+    that is in an open recruitment process with them, for any role.
+
+    The user's explicit exception on the offer (``offers.user_exception``) lets it through.
+    """
+    company = limit_company(session, offer)
+    if company is None or offer.user_exception:
+        return
+    offer_ids = [o.id for o in _offers_of(session, group_company_ids(session, company)) if o.id != offer.id]
+    if not offer_ids:
+        return
+    apps = session.exec(select(Application).where(col(Application.offer_id).in_(offer_ids))).all()
+    how = (
+        "Nothing was created. Applying anyway is the candidate's decision. With their explicit yes, record it as an "
+        f"exception: `ajs offers update {offer.id} --set user_exception=\"<their words>\"`."
+    )
+    running = [a for a in apps if a.status in IN_PROCESS_STATUSES]
+    if running:
+        raise PolicyBlocked(
+            f"You are in a recruitment process with {company.name} (application {running[0].id}: {running[0].status}). "
+            + how,
+            details=[f"application {a.id}: {a.status}" for a in running],
+        )
+    days = reapply_cooldown_days(profile or {})
+    if not days:
+        return
+    since = now_utc() - timedelta(days=days)
+    rejected = session.exec(
+        select(ApplicationEvent).where(
+            col(ApplicationEvent.application_id).in_([a.id for a in apps] or [-1]),
+            ApplicationEvent.type == "status_change",
+            ApplicationEvent.to_status == "rejected",
+            ApplicationEvent.at >= since,  # type: ignore[operator]
+        )
+    ).first()
+    if rejected is not None:
+        raise PolicyBlocked(
+            f"{company.name} rejected you less than {days} days ago (application {rejected.application_id}), "
+            "for another role. " + how
         )
 
 
@@ -263,8 +365,12 @@ def create_application(
             f"Offer {offer.id} already has application {existing.id} (status '{existing.status}'); "
             "update that one instead of creating a duplicate."
         )
+    stopped = stopped_company(session, offer)
+    if stopped is not None:
+        raise PolicyBlocked(stop_message(stopped))
     if enforce_limit:
         check_reapply_cooldown(session, offer, profile)
+        check_company_process(session, offer, profile)
         check_company_limit(session, offer, profile)
     fields = {k: v for k, v in data.items() if k != "status"}
     for key in ("applied_at", "next_action_at"):
@@ -316,15 +422,6 @@ def update_application(session: Session, app: Application, data: dict[str, Any],
     return app
 
 
-def mark_sent(session: Session, app: Application, *, actor: str, at: datetime | None = None, summary: str | None = None) -> ApplicationEvent | None:
-    """The user confirms a draft was sent. A second click changes nothing.
-
-    Follow-ups are not stored here: they are computed from ``applied_at`` and
-    ``policies.followup_after_days`` (see :mod:`ajs.services.followups`).
-    """
-    if app.status != "draft":
-        return None
-    return change_status(session, app, "applied", actor=actor, at=at, summary=summary or "Marked as sent")
 
 
 def get_application(session: Session, application_id: int) -> Application:

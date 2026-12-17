@@ -33,7 +33,8 @@ from sqlmodel import Session, col, select
 from ..config import DEFAULT_PORT, DataPaths
 from ..models import Application, ApplicationPackage, Company, CvVersion, Decision, Offer, Submission
 from ..timeutil import now_utc
-from .applications import OPEN_STATUSES, add_event
+from .applications import OPEN_STATUSES, add_event, sent_evidence
+from .companies import stop_message, stopped_company
 from .common import get_or_404
 from .decisions import add_decision, cancel_decision
 from .errors import PolicyBlocked, ServiceError
@@ -340,6 +341,10 @@ def verify_package(session: Session, paths: DataPaths, package: ApplicationPacka
         return Verification(False, None, ["the application no longer exists"])
     if package.superseded_at is not None:
         problems.append("a newer package replaced this one")
+    offer = session.get(Offer, app.offer_id)
+    stopped = stopped_company(session, offer) if offer is not None else None
+    if stopped is not None:
+        problems.append(f"you stopped applying to {stopped.name}: {stopped.stop_reason}")
     files: dict[str, str | None] = {}
 
     def check(role: str, expected: str | None) -> str | None:
@@ -413,9 +418,9 @@ def pending_packages(session: Session) -> list[ApplicationPackage]:
 
 def duplicate_problems(session: Session, app: Application) -> list[str]:
     """Reasons this application must not be sent (again)."""
-    problems: list[str] = []
-    if app.status != "draft":
-        problems.append(f"application {app.id} is already '{app.status}' (sent before)")
+    problems: list[str] = sent_evidence(session, app)
+    if app.status == "withdrawn" and not problems:
+        problems.append(f"application {app.id} was withdrawn")
     subs = session.exec(select(Submission).where(Submission.application_id == app.id)).all()
     for sub in subs:
         if sub.result == "confirmed":
@@ -601,6 +606,9 @@ def prepare_package(
     profile = profile if profile is not None else load_profile(paths)
     app = get_or_404(session, Application, application_id, "Application")
     offer = get_or_404(session, Offer, app.offer_id, "Offer")
+    stopped = stopped_company(session, offer)
+    if stopped is not None:
+        raise PolicyBlocked(stop_message(stopped))
     dup = duplicate_problems(session, app)
     if dup:
         raise PolicyBlocked("This application cannot get a new package: it was already sent or may have been.", details=dup)

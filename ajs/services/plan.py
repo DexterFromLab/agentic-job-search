@@ -39,8 +39,8 @@ from sqlmodel import Session, col, select
 from ..models import Application, Offer
 from ..timeutil import now_local
 from .aggregates import company_name
-from .applications import active_applications_for_company, check_reapply_cooldown, limit_company
-from .companies import company_key
+from .applications import active_applications_for_company, check_company_process, check_reapply_cooldown, limit_company
+from .companies import company_key, stopped_company
 from .decisions import add_decision
 from .errors import PolicyBlocked
 from .evaluations import GRADES, exclusions_fingerprint, is_stale, latest_by_offer
@@ -130,10 +130,19 @@ def build_plan(
         if not exception and evaluation is not None and evaluation.hard_blockers:
             skip(offer, "hard blocker: " + "; ".join(evaluation.hard_blockers))
             continue
+        stopped = stopped_company(session, offer)
+        if stopped is not None:
+            skip(offer, f"you stopped applying to {stopped.name}: {stopped.stop_reason}")
+            continue
         try:
             check_reapply_cooldown(session, offer, profile)
         except PolicyBlocked:
             skip(offer, "you applied for the same role at this company recently (policies.reapply_cooldown_days)")
+            continue
+        try:
+            check_company_process(session, offer, profile)
+        except PolicyBlocked as exc:
+            skip(offer, exc.message.split(" Nothing was created.")[0])
             continue
         candidates.append((evaluation, offer))
 
@@ -209,7 +218,7 @@ def build_plan(
             + (f" (grade {i['grade']})" if i["grade"] else "")
             + (f" [your exception: {i['user_exception']}]" if i["user_exception"] else "")
             + (" [pays less than your minimum: check the salary basis]" if i["below_minimum"] else "")
-            + (f" [{i['salary_note']}]" if i["salary_note"] and not i["below_minimum"] else "")
+            + (f" [{i['salary_note']}]" if i["salary_note"] else "")
             + (" [graded before your latest exclusions: re-check]" if i["needs_reevaluation"] else "")
             for i in items
         ]

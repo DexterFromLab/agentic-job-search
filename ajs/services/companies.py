@@ -10,6 +10,7 @@ from sqlalchemy import func, or_
 from sqlmodel import Session, col, select
 
 from ..models import Company
+from ..timeutil import now_utc
 from .common import (
     check_choice,
     check_timezone,
@@ -146,3 +147,94 @@ def group_company_ids(session: Session, company: Company) -> list[int]:
 def company_ids_matching(session: Session, name: str) -> list[int]:
     key = company_key(name)
     return [c.id for c in session.exec(select(Company).order_by(col(Company.id))).all() if company_key(c.name) == key]
+
+
+# ------------------------------------------------------------------------ stop
+
+
+def stopped_company(session: Session, offer: Any) -> Company | None:
+    """The stopped end client or agency of ``offer`` (a stop is per company, not per group)."""
+    for company_id in (offer.company_id, offer.agency_id):
+        company = session.get(Company, company_id) if company_id else None
+        if company is not None and company.stop_reason:
+            return company
+    return None
+
+
+def stop_message(company: Company) -> str:
+    return (
+        f"You stopped applying to {company.name}: {company.stop_reason}. Nothing was created. "
+        f"Only you can lift the stop: `ajs companies resume {company.id} --actor user --reason \"<your words>\"`."
+    )
+
+
+def stop_company(session: Session, company: Company, *, reason: str, actor: str) -> dict[str, Any]:
+    """Record the user's stop and pull back what is waiting for this company.
+
+    Drafts are kept (their history matters), but approvals that were not used yet are
+    withdrawn and pending package decisions are cancelled, so nothing goes out by inertia.
+    """
+    from ..models import Application, ApplicationPackage, Decision, Offer
+    from .approvals import revoke_approvals
+    from .common import check_actor
+    from .decisions import cancel_decision
+
+    check_actor(actor)
+    reason = (reason or "").strip()
+    if not reason:
+        raise ServiceError("companies stop: --reason is required (the user's words)")
+    company.stop_reason = reason
+    company.stopped_at = now_utc()
+    touch(company)
+    session.add(company)
+    offer_ids = [
+        o.id
+        for o in session.exec(
+            select(Offer).where((Offer.company_id == company.id) | (Offer.agency_id == company.id))
+        ).all()
+    ]
+    drafts = (
+        session.exec(select(Application).where(col(Application.offer_id).in_(offer_ids), Application.status == "draft")).all()
+        if offer_ids
+        else []
+    )
+    revoked = cancelled = 0
+    for app in drafts:
+        for package in session.exec(select(ApplicationPackage).where(ApplicationPackage.application_id == app.id)).all():
+            revoked += revoke_approvals(session, package.id, actor=actor, reason=f"company stopped: {reason}")  # type: ignore[arg-type]
+            for decision in session.exec(
+                select(Decision).where(Decision.entity_type == "package", Decision.entity_id == package.id, Decision.status == "pending")
+            ).all():
+                cancel_decision(session, decision.id, reason=f"company stopped: {reason}")  # type: ignore[arg-type]
+                cancelled += 1
+    session.flush()
+    return {
+        "company_id": company.id,
+        "name": company.name,
+        "stop_reason": reason,
+        "drafts": [a.id for a in drafts],
+        "approvals_withdrawn": revoked,
+        "decisions_cancelled": cancelled,
+    }
+
+
+def resume_company(session: Session, company: Company, *, reason: str, actor: str) -> dict[str, Any]:
+    """Lift a stop. It reverses the user's own decision, so it needs the user and their words."""
+    from .errors import PolicyBlocked
+
+    if not company.stop_reason:
+        return {"company_id": company.id, "name": company.name, "resumed": False, "message": "not stopped"}
+    if actor not in ("user", "dashboard") or not (reason or "").strip():
+        raise PolicyBlocked(
+            f"Lifting the stop for {company.name} is the user's decision. With their explicit word, run "
+            f"`ajs companies resume {company.id} --actor user --reason \"<what they said>\"`."
+        )
+    previous = company.stop_reason
+    company.stop_reason = None
+    company.stopped_at = None
+    company.notes = ((company.notes or "") + f"\nStop lifted ({now_utc():%Y-%m-%d}): {reason.strip()} (was: {previous})").strip()
+    touch(company)
+    session.add(company)
+    session.flush()
+    return {"company_id": company.id, "name": company.name, "resumed": True, "previous_reason": previous}
+
