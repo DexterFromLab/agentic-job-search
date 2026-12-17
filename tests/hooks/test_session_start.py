@@ -160,6 +160,7 @@ def test_ready_brief(tmp_path: Path) -> None:
     assert "Applications: 5 (draft 2, applied 1, screening 1, rejected 1); open 2." in out
     assert "Pending decisions for the user: 2 — #1 Czy aplikować do Acme Robotics teraz?; #2 Which CV track" in out
     assert "Packages waiting for the user's approval in the dashboard: 1 (applications #3); approved, not yet submitted: 1." in out
+    assert "Dashboard: not running; offer `uv run ajs dashboard start`" in out
     assert "Overdue next actions: 1 — application #1 (Acme Robotics): Follow up with the recruiter" in out
     assert "Interviews in the next 7 days: 1 — " in out and "application #2 (Acme Robotics, technical)" in out
     assert "Active local rules: 2 — #1 [preference] No on-call roles; #2 [policy] Skip agencies until January" in out
@@ -236,3 +237,18 @@ def test_states(tmp_path: Path, state: str) -> None:
         if state == "not_initialized":
             paths.home.mkdir()
     assert build_brief(paths, repo_root=REPO_ROOT)["state"] == state
+
+
+def test_brief_shows_a_running_dashboard(tmp_path: Path) -> None:
+    import json as _json
+    import os as _os
+
+    from ajs.brief import build_brief, render_brief
+
+    paths = _make_home(tmp_path)
+    paths.run_dir.mkdir(parents=True, exist_ok=True)
+    (paths.run_dir / "dashboard.json").write_text(
+        _json.dumps({"pid": _os.getpid(), "url": "http://127.0.0.1:8765"}), encoding="utf-8"
+    )
+    out = render_brief(build_brief(paths, repo_root=REPO_ROOT))
+    assert "Dashboard: running at http://127.0.0.1:8765." in out

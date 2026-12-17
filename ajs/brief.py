@@ -17,6 +17,7 @@ user has on PATH.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -353,6 +354,7 @@ def build_brief(paths: DataPaths | None = None, *, repo_root: Path | None = None
         return brief
 
     brief["state"] = "ready"
+    brief["dashboard"] = _dashboard_state(paths)
     profile = _read_profile(paths.profile_file)
     brief["zone"] = _local_zone(profile.pop("_text", ""))
     brief["profile"] = profile
@@ -372,6 +374,18 @@ def build_brief(paths: DataPaths | None = None, *, repo_root: Path | None = None
     finally:
         conn.close()
     return brief
+
+
+def _dashboard_state(paths: DataPaths) -> dict:
+    """Is the dashboard started by `ajs dashboard start` alive? Reads its pid file; no network, no subprocess."""
+    try:
+        info = json.loads((paths.run_dir / "dashboard.json").read_text(encoding="utf-8"))
+        pid = int(info["pid"])
+        os.kill(pid, 0)
+    except (OSError, ValueError, KeyError, TypeError):
+        return {"running": False}
+    url = info.get("url") if isinstance(info.get("url"), str) else None
+    return {"running": True, "url": url}
 
 
 # --------------------------------------------------------------------------- render
@@ -425,6 +439,11 @@ def _render_ready(d: dict, q_len: int, rule_len: int, max_rules: int) -> list:
             "Packages waiting for the user's approval in the dashboard: %d%s; approved, not yet submitted: %d."
             % (ap["waiting"], " (applications %s)" % apps_txt if apps_txt else "", ap["approved_not_submitted"])
         )
+        dash = d.get("dashboard") or {}
+        if dash.get("running"):
+            lines.append("Dashboard: running%s." % (" at %s" % dash["url"] if dash.get("url") else ""))
+        else:
+            lines.append("Dashboard: not running; offer `uv run ajs dashboard start` so the user can approve.")
 
     od = d.get("overdue")
     if od is not None and od["count"]:
