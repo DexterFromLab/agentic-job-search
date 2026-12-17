@@ -211,7 +211,7 @@ def _confirmation_decision(
     lines = []
     for fid in fact_ids:
         fact = master.fact(fid)
-        lines.append(f"- {fid}: {fact_label(fact)}" if fact else f"- {fid}")
+        lines.append(f"- {fact_label(fact)}" if fact else f"- {fid}")  # the user sees facts, not ids
     if len(fact_ids) == 1:
         question = f"Is this fact in {what} true, and can you talk about it in an interview?"
     else:

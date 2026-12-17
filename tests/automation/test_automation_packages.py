@@ -51,7 +51,8 @@ def test_prepare_copies_seals_and_asks_in_the_dashboard(ahome, session, make_app
     )
     decision = session.get(Decision, result["decision_id"])
     assert decision.status == "pending"
-    assert decision.question == f"Approve application package #1 in the dashboard: http://127.0.0.1:8765/approvals/{package.id}"
+    assert decision.question == "Review and approve application package #1 on the Approvals page"
+    assert "127.0.0.1" not in (decision.context or "") and decision.options == ["Change something first", "Do not apply"]
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["package_hash"] == package.package_hash
 

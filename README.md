@@ -133,7 +133,7 @@ A shortened, fictional first session:
 
 ## The dashboard
 
-Claude offers to start it at the end of onboarding (`uv run ajs dashboard start`). It runs only on your computer, at `http://127.0.0.1:8765`, and listens on the loopback interface only. The home page shows interviews and actions in the next 14 days, follow-ups that are due, the best matches you have not applied to yet, recently added offers, recent activity and the last session note. Other pages: offers, matches (evaluations), applications with their history, your decisions, follow-ups, companies, recruiters, categories, progress (metrics), rules, profile, and approvals.
+Claude offers to start it as soon as your data home exists (`uv run ajs dashboard start`). It runs only on your computer, at `http://127.0.0.1:8765`, and listens on the loopback interface only. The home page shows interviews and actions in the next 14 days, follow-ups that are due, the best matches you have not applied to yet, recently added offers, recent activity and the last session note. The main pages are your decisions, approvals, applications (with their history and a send kit for packages you approved), offers, matches (evaluations), your CV (confirmed and unconfirmed facts, CV versions to open or print) and your profile with its settings. Follow-ups, companies, recruiters, categories, progress (metrics) and rules are under **More**.
 
 ![Dashboard home](docs/screenshots/dashboard.png)
 ![Offers](docs/screenshots/offers.png)

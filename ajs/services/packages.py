@@ -813,10 +813,11 @@ def prepare_package(
         who = f"{offer.title} at {company.name}" if company else offer.title
         decision = add_decision(
             session,
-            question=f"Approve application package #{number} in the dashboard: {link}",
-            context=f"{who}. CV, {'letter, ' if letter_name else ''}{len(items)} form answer(s), form: {url}. "
+            question=f"Review and approve application package #{number} on the Approvals page",
+            context=f"{who}. The CV{', a cover letter' if letter_name else ''}"
+            f"{'' if not items else ', 1 form answer' if len(items) == 1 else f', {len(items)} form answers'}; form: {url}. "
             "Only you can approve it; any change needs a new approval.",
-            options=["I approved it in the dashboard", "Change something first", "Do not apply"],
+            options=["Change something first", "Do not apply"],
             entity_type="package",
             entity_id=package.id,
         )

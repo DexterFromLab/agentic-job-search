@@ -126,7 +126,7 @@ Skrócona, fikcyjna pierwsza sesja:
 
 ## Panel
 
-Claude zaproponuje uruchomienie panelu zaraz po utworzeniu katalogu danych (`uv run ajs dashboard start`). Działa tylko na Twoim komputerze, pod `http://127.0.0.1:8765`, i nasłuchuje wyłącznie na interfejsie lokalnym. Strona główna pokazuje rozmowy i zadania z najbliższych 14 dni, zaległe przypomnienia, najlepsze dopasowania bez aplikacji, nowe oferty, ostatnią aktywność i notatkę z ostatniej sesji. Pozostałe strony: oferty, dopasowania, aplikacje z historią, Twoje decyzje, przypomnienia, firmy, rekruterzy, kategorie, postęp, reguły, profil i akceptacje.
+Claude zaproponuje uruchomienie panelu zaraz po utworzeniu katalogu danych (`uv run ajs dashboard start`). Działa tylko na Twoim komputerze, pod `http://127.0.0.1:8765`, i nasłuchuje wyłącznie na interfejsie lokalnym. Strona główna pokazuje rozmowy i zadania z najbliższych 14 dni, zaległe przypomnienia, najlepsze dopasowania bez aplikacji, nowe oferty, ostatnią aktywność i notatkę z ostatniej sesji. Główne strony to Twoje decyzje, akceptacje, aplikacje (z historią i zestawem do wysłania zaakceptowanych paczek), oferty, dopasowania, Twoje CV (potwierdzone i niepotwierdzone fakty, wersje CV do otwarcia lub wydruku) oraz profil z ustawieniami. Przypomnienia, firmy, rekruterzy, kategorie, postęp i reguły są w menu **More**.
 
 ![Panel](docs/screenshots/dashboard.png)
 ![Oferty](docs/screenshots/offers.png)

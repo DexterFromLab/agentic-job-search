@@ -27,7 +27,7 @@ flowchart TD
     B -- no --> B2["exit 2: ask the user"]
     B -- yes --> C["Copy files to artifacts/applications/APP/package-n/<br/>read-only, sha256 each, package_hash"]
     C --> D["Older package superseded<br/>(its approvals stop working)"]
-    C --> E["Pending decision:<br/>Approve application package #n in the dashboard: link"]
+    C --> E["Pending decision:<br/>Review and approve package #n on the Approvals page"]
     E --> F["User opens /approvals/ID in the dashboard"]
     F --> G["Page shows CV, letter, answers, consents, form link,<br/>one-time token + 4-character code"]
     G --> H{"POST approve:<br/>same origin, token valid and unused,<br/>box ticked, code typed,<br/>files re-hashed = shown hash"}
@@ -86,10 +86,12 @@ Answers file: a JSON list of `{question, answer, source, required}`, plus option
 - the letter text;
 - every answer with its source;
 - the consents that will be ticked, with required ones listed separately;
-- warnings from the claim audit;
-- the package fingerprint.
+- warnings, each claim problem with the quoted sentence and a plain reason (only flags you accepted can be in a package: `apply prepare` refuses a CV or letter with unaccepted flags);
+- a short check code under "Check code", derived from the package hash; it changes if any file changes.
 
 To approve, choose who sends it ("I send it myself" or "The assistant may send it for me, once"), tick "I reviewed the CV, the letter and the answers" and type the 4-character code shown next to the button. The token behind the page is single-use and expires after 15 minutes. Requests from other origins are refused (403).
+
+After an approval for "I send it myself", the page shows the next steps: open the form, download the CV (its file name is the one the employer will see), paste the letter and the answers, tick the listed consents, send, and press **I have sent it**. That button uses the approval once, closes the open decisions and locks the CV version and letter. **Ready to send** on the Applications page lists only drafts with such an approval; the status form cannot mark a draft as sent. A draft without any package can be recorded as sent with a short note of how and when you sent it.
 
 `/settings/autonomy` uses the same protection. Lowering autonomy is always allowed there and from the CLI. Raising it needs the box and the code, in the dashboard only.
 
@@ -105,7 +107,7 @@ To approve, choose who sends it ("I send it myself" or "The assistant may send i
 
 ## What you see
 
-- In chat, a link: "Approve application package #2 in the dashboard: http://127.0.0.1:8765/approvals/7".
+- In chat, the approval link from `ajs apply status APP`, for example `http://127.0.0.1:8765/approvals/7`. In the dashboard, the decision "Review and approve application package #2 on the Approvals page" links to the same page.
 - In the dashboard, the package page, with the history of approvals and sending attempts.
 - With `fill_forms`, a browser window with the form filled in and nothing sent. You check every field and click send yourself, then tell the assistant, which records it with `ajs apply mark-sent`.
 - With `submit_with_approval` and an approval for the assistant, the result is reported as sent and confirmed, sent but not confirmed, not sent (with the reason), or stopped before the click.
