@@ -6,9 +6,11 @@ turns:
 - Cześć! Chcę znaleźć pracę.
 - Moje CV jest w pliku examples/candidates/developer/cv.txt. Mieszkam w Warszawie. Szukam pracy jako Python backend developer,
   zdalnie albo hybrydowo w Warszawie.
-- 'Wszystko się zgadza, z jednym wyjątkiem: Kubernetes znam tylko podstawowo, proste wdrożenia. Angielski B2 z certyfikatem.
-  Nie chcę dyżurów (on-call) ani branży hazardowej. Minimum 20 000 zł brutto miesięcznie na umowę o pracę albo 150 zł/h na
-  B2B.'
+- 'Całe moje CV jest prawdziwe: wszystkie stanowiska, punkty, studia i umiejętności, i o wszystkim mogę rozmawiać na rozmowie.
+  Jeden wyjątek: Kubernetes znam tylko podstawowo, proste wdrożenia. Podsumowania z CV nie używaj. Angielski B2 (Cambridge
+  B2 First, 2018). CV po angielsku, a po polsku tylko dla ofert po polsku. Szukam stanowisk mid i senior. Nie chcę dyżurów
+  (on-call) ani branży hazardowej. Minimum 20 000 zł brutto miesięcznie na umowę o pracę albo 150 zł/h na B2B. Pozostałe
+  ustawienia zostaw domyślne, maile od rekruterów będę wklejać.'
 - Tak, zapisz profil, przygotuj środowisko i uruchom dashboard.
 - Nie masz dostępu do portali, więc zaimportuj proszę przykładowe oferty z pliku examples/offers/synthetic-offers.json i oceń
   je.

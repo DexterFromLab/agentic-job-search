@@ -33,6 +33,13 @@ FALLBACK = (
 
 def main() -> int:
     project = Path(os.environ.get("CLAUDE_PROJECT_DIR") or Path(__file__).resolve().parents[2])
+    if os.name == "nt":
+        print(
+            "Agentic Job Search does not run on native Windows: the ajs tool refuses to start and the guard "
+            "hook is not reliable here. Tell the user to open this folder in WSL 2 (see docs/platforms.md) "
+            "and do not start the job search until then."
+        )
+        return 0
     sys.path.insert(0, str(project))
     try:
         from ajs.brief import build_brief, render_brief

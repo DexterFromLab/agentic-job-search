@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import os
 import sys
 from typing import Any
 
@@ -92,6 +93,11 @@ def main(argv: list[str] | None = None) -> int:
     from ..config import UnsafeDataHome
     from ..services.errors import ServiceError
 
+    if os.name == "nt":
+        # Process handling, file locks and the hooks assume a POSIX system.
+        print("Agentic Job Search does not run on native Windows. Use Windows Subsystem for Linux (WSL 2): "
+              "see docs/platforms.md.", file=sys.stderr)
+        return EXIT_USER_ERROR
     parser = build_parser()
     try:
         args = parser.parse_args(argv)
