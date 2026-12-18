@@ -188,7 +188,7 @@ Contributions are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md): development 
 
 ## License
 
-Not licensed yet: the license will be chosen before the first release. Until a `LICENSE` file is added, default copyright applies: you may read the code, but you have no permission to copy, modify or redistribute it. See [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE): you may use, copy, change and share it, also commercially, as long as you keep the copyright notice. Bundled third-party files keep their own licenses; see [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Not affiliated with Anthropic
 

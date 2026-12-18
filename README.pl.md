@@ -181,7 +181,7 @@ Zob. [CONTRIBUTING.md](CONTRIBUTING.md) (po angielsku). Wszystkie dane testowe i
 
 ## Licencja
 
-Projekt nie ma jeszcze licencji; zostanie wybrana przed pierwszym wydaniem. Dopóki nie pojawi się plik `LICENSE`, obowiązują domyślne prawa autorskie: możesz czytać kod, ale nie masz zgody na kopiowanie, modyfikowanie ani rozpowszechnianie. Zob. [LICENSING.md](LICENSING.md) i [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE): możesz używać, kopiować, zmieniać i udostępniać projekt, także komercyjnie, pod warunkiem zachowania informacji o prawach autorskich. Dołączone pliki zewnętrzne mają własne licencje; zob. [LICENSING.md](LICENSING.md) i [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Brak powiązań z Anthropic
 

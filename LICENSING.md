@@ -1,17 +1,15 @@
-# Licensing status
+# Licensing
 
-**This repository does not have a license yet.** Until the maintainer adds a `LICENSE` file, the default
-copyright rules apply: you may read the code, but you have no permission to copy, modify or
-redistribute it. The maintainer will choose the license before the first public release.
-
-This page lists what the repository contains and the options considered. Once the license is chosen, it will be reduced to the license name, the third-party table and the note on AI assistance.
+The whole repository (code, skills, agent definitions, methodology and documentation) is released under the
+[MIT License](LICENSE), copyright (c) 2026 DexterFromLab. The bundled third-party files below keep their own
+licenses.
 
 ## What the repository contains
 
 | Component | Origin | Redistribution |
 |---|---|---|
-| Python package `ajs/`, migrations, tests | Written for this project | Maintainer's choice |
-| Methodology, skills, agent definitions, docs | Written for this project from the maintainer's own experience | Maintainer's choice |
+| Python package `ajs/`, migrations, tests | Written for this project | MIT ([LICENSE](LICENSE)) |
+| Methodology, skills, agent definitions, docs | Written for this project from the maintainer's own experience | MIT ([LICENSE](LICENSE)) |
 | `ajs/static/vendor/pico.min.css` | Pico CSS 2.0.6 | MIT — license header kept in the file |
 | `ajs/static/vendor/chart.umd.min.js` | Chart.js 4.4.1 | MIT — license header kept in the file |
 | `ajs/static/vendor/htmx.min.js` | htmx 2.0.4 | 0BSD (Zero-Clause BSD) — no attribution required |
@@ -20,7 +18,7 @@ Details and full license texts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 
 ## Runtime dependencies (installed by `uv`, not redistributed here)
 
-All are permissive and compatible with any of the options below:
+All are permissive and compatible with the MIT License:
 FastAPI (MIT), Starlette (BSD-3-Clause), Uvicorn (BSD-3-Clause), SQLModel (MIT), SQLAlchemy (MIT),
 Pydantic (MIT), Alembic (MIT), Mako (MIT), Jinja2 (BSD-3-Clause), MarkupSafe (BSD-3-Clause),
 python-multipart (Apache-2.0), markdown-it-py (MIT), PyYAML (MIT), pypdf (BSD-3-Clause),
@@ -31,18 +29,6 @@ without an OpenTelemetry SDK and exporter; the project configures none.
 Optional: Playwright (Apache-2.0). Development: pytest (MIT), httpx (BSD-3-Clause), certifi (MPL-2.0,
 unmodified use only).
 System tools used when present but never bundled: a LaTeX distribution (`pdflatex`), `git`.
-
-## Options
-
-| License | Good for | Trade-offs |
-|---|---|---|
-| **MIT** (recommended) | Maximum adoption; matches most dependencies; short and well understood | No explicit patent grant; forks may stay closed |
-| Apache-2.0 | Same freedom plus an explicit patent grant and contribution terms | Longer; requires NOTICE handling |
-| AGPL-3.0 | Keeps hosted forks open | Discourages reuse; unusual for a local personal tool |
-| Code under MIT + docs/methodology under CC BY 4.0 | Attribution for the methodology when reused in other tools | Two licenses to explain |
-
-**Recommendation:** MIT for the whole repository (code, skills and methodology) to keep reuse simple.
-Choose Apache-2.0 instead if an explicit patent grant matters to you.
 
 ## Other notes
 

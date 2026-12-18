@@ -3,6 +3,8 @@ name = "agentic-job-search"
 version = "0.1.0"
 description = "Your personal AI-powered job search system: a Claude Code workspace with methodology, tools, a local database and a dashboard."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 # Floors exclude versions with known security advisories. Packages imported directly are declared
 # directly (sqlalchemy, pydantic, starlette, markupsafe), not relied on through other packages.

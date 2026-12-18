@@ -136,4 +136,4 @@ The issue or pull request template is in the learning-loop document.
 
 ## License
 
-The project has no license yet (see [LICENSING.md](LICENSING.md)); the maintainer will choose one before the first public release, and the terms for contributions will be stated together with it. Until then, please open an issue to discuss a change before you send a pull request.
+The project is released under the [MIT License](LICENSE). By sending a pull request you agree that your contribution is released under the same license. Third-party files keep their own licenses (see [LICENSING.md](LICENSING.md)).
