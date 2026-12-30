@@ -32,10 +32,16 @@ def test_metrics_json(cli, filled):
 
 
 def test_metrics_text_and_parameters(cli, filled):
+    from ajs.timeutil import now_local
+
     result = cli("report", "metrics", "--cohort-days", "14", "--min-age-days", "0")
     assert result.code == 0, result.err
-    mature = cli("report", "metrics", "--cohort-days", "14", "--min-age-days", "0", "--json").json()["totals"]["in_mature_cohorts"]
-    assert 0 < mature < 13  # the current cohort is never complete, even with --min-age-days 0
+    data = cli("report", "metrics", "--cohort-days", "14", "--min-age-days", "0", "--json").json()
+    # Real clock: whether the newest applications are in the current (never complete) cohort depends on the day.
+    today = now_local().date().isoformat()
+    assert all(c["mature"] == (c["end"] < today) for c in data["cohorts"])
+    mature = data["totals"]["in_mature_cohorts"]
+    assert mature == sum(c["sent"] for c in data["cohorts"] if c["mature"]) > 0
     assert f"Mature cohorts (sent 0+ days ago): {mature} applications" in result.out
     assert "Cohorts (14 days):" in result.out and "Read with care:" in result.out
     assert cli("report", "metrics", "--cohort-days", "0").code == 1
